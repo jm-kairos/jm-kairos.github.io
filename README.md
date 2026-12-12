@@ -34,8 +34,13 @@ GitHub; a local Python script prepares the photos and writes the gallery into `i
    open it in a private window.
 
 Other options: `--force` re-exports every original, `--demo` recreates the placeholder photos.
-If `_originals/` is empty (e.g. on another computer), the script only rebuilds the HTML from
-`data/photos.json` and never deletes anything.
+
+**Removing a photo:** delete its original from `_originals/` and run
+`python tools/process_photos.py --prune`. Without `--prune` the script never removes published
+photos: ones whose original is missing (for example on another computer, where `_originals/` only
+holds new shots) are kept and listed in the output. Renaming an original (case or extension) keeps
+its title, alt text and position. Originals are re-exported when their size or modification time
+changes, and a file that can't be read is skipped without affecting the others.
 
 ## Placeholders to replace
 

@@ -6,7 +6,11 @@
     "date": "2026-12-11",
     "alt": "Low golden sunlight under a steel canopy; a man with a shopping bag walks past a wavy metal facade while people wait in the distance on cobblestones",
     "width": 2048,
-    "height": 1365
+    "height": 1365,
+    "source_stamp": [
+      16195597,
+      1797015902565281600
+    ]
   },
   {
     "file": "dscf0020.jpg",
@@ -15,7 +19,11 @@
     "date": "2026-12-11",
     "alt": "Tall white apartment blocks with balconies and a black fire escape, framed between a bare concrete wall and a glass office building",
     "width": 2048,
-    "height": 1365
+    "height": 1365,
+    "source_stamp": [
+      14788240,
+      1797015912335041900
+    ]
   },
   {
     "file": "dscf0038.jpg",
@@ -24,6 +32,10 @@
     "date": "2026-12-11",
     "alt": "Headless winged statue on a curved concrete arch against a pale pink tower, with a strip of windows and tree leaves at the edges",
     "width": 1365,
-    "height": 2048
+    "height": 2048,
+    "source_stamp": [
+      13014528,
+      1797015906604110500
+    ]
   }
 ]

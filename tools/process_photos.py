@@ -12,8 +12,12 @@ For each image in _originals/ the script:
   * writes images/full/<name>.jpg (2048px) and images/thumbs/<name>.jpg (800px),
   * strips ALL metadata (GPS, camera serial, ...) except the sRGB colour profile,
   * adds new photos to the end of data/photos.json, keeping titles/order you edited,
-  * removes generated files for originals that no longer exist,
+  * re-exports an original when its size or modification time changes,
   * rewrites the gallery block in index.html and the og:image preview.
+
+Photos whose original is no longer in _originals/ are kept and reported; pass
+--prune to remove them from the gallery. Demo placeholders are removed as soon
+as real originals are processed.
 
 data/photos.json is the file to edit by hand: change titles, dates and alt text,
 and reorder entries to reorder the gallery. Then run the script again.
@@ -25,6 +29,7 @@ import argparse
 import html
 import io
 import json
+import os
 import re
 import sys
 import unicodedata
@@ -42,6 +47,7 @@ FULL_DIR = ROOT / "images" / "full"
 THUMB_DIR = ROOT / "images" / "thumbs"
 DATA_FILE = ROOT / "data" / "photos.json"
 INDEX_FILE = ROOT / "index.html"
+ABOUT_FILE = ROOT / "about.html"
 
 SITE_URL = "https://jm-kairos.github.io"
 
@@ -81,6 +87,21 @@ def to_clean_srgb(img: Image.Image) -> Image.Image:
     """Return an upright RGB image in sRGB with no metadata attached."""
     img = ImageOps.exif_transpose(img)
     icc = img.info.get("icc_profile")
+
+    # 16-bit / float greyscale: scale to 8 bits (a plain convert() clips everything to white).
+    if img.mode.startswith("I;16"):
+        img = img.convert("I")
+    if img.mode in ("I", "F"):
+        hi = img.getextrema()[1] or 1
+        if img.mode == "I":
+            full = 65535 if hi > 255 else 255
+        else:
+            full = 1.0 if hi <= 1 else hi
+        img = img.point(lambda v: v * (255 / full)).convert("L")
+
+    # Single-colour transparency (palette/greyscale/RGB PNGs) has no alpha band of its own.
+    if "transparency" in img.info:
+        img = img.convert("RGBA")
 
     if img.mode not in ("RGB", "L", "CMYK"):
         img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
@@ -131,6 +152,15 @@ def remove_outputs(filename: str) -> None:
         (folder / filename).unlink(missing_ok=True)
 
 
+def write_atomic(path: Path, text: str) -> None:
+    """Write via a temporary file so an interrupted run never leaves a half-written file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    with tmp.open("w", encoding="utf-8", newline="") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
 def load_entries() -> list[dict]:
     if not DATA_FILE.exists():
         return []
@@ -139,10 +169,7 @@ def load_entries() -> list[dict]:
 
 
 def save_entries(entries: list[dict]) -> None:
-    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
-    with DATA_FILE.open("w", encoding="utf-8", newline="\n") as f:
-        json.dump(entries, f, ensure_ascii=False, indent=2)
-        f.write("\n")
+    write_atomic(DATA_FILE, json.dumps(entries, ensure_ascii=False, indent=2) + "\n")
 
 
 def unique_name(stem: str, taken: set[str]) -> str:
@@ -155,38 +182,49 @@ def unique_name(stem: str, taken: set[str]) -> str:
     return name
 
 
-def process_originals(entries: list[dict], force: bool) -> list[dict]:
+def source_stamp(path: Path) -> list[int]:
+    st = path.stat()
+    return [st.st_size, st.st_mtime_ns]
+
+
+def process_originals(entries: list[dict], force: bool, prune: bool) -> tuple[list[dict], list[dict]]:
+    """Export new/changed originals. Returns (entries to keep, entries whose files to delete)."""
     originals = sorted(
         p for p in ORIGINALS.glob("*") if p.is_file() and p.suffix.lower() in INPUT_EXTS
     )
     if not originals:
         print(f"No photos in {ORIGINALS.relative_to(ROOT)}/ - skipping processing and clean-up.")
-        return entries
+        return entries, []
 
-    by_source = {e["source"]: e for e in entries if e.get("source")}
+    # Match case-insensitively: Windows treats DSCF0020.JPG and dscf0020.jpg as the same file.
+    present = {p.name.casefold() for p in originals}
+    by_source = {e["source"].casefold(): e for e in entries if e.get("source")}
+    missing = [e for e in entries if e.get("source") and e["source"].casefold() not in present]
+    missing_by_file = {e["file"]: e for e in missing}
 
-    # Real photos replace the demo placeholders, and deleted originals are cleaned up.
-    kept = []
-    present = {p.name for p in originals}
-    for e in entries:
-        if e.get("demo") or (e.get("source") and e["source"] not in present):
-            remove_outputs(e["file"])
-            print(f"  removed  {e['file']}")
-        else:
-            kept.append(e)
-    entries = kept
-
+    # Real photos replace the demo placeholders.
+    removed = [e for e in entries if e.get("demo")]
     taken = {e["file"] for e in entries}
+    entries = [e for e in entries if not e.get("demo")]
+
     new_entries = []
     for src in originals:
-        entry = by_source.get(src.name)
-        target = FULL_DIR / entry["file"] if entry else None
+        entry = by_source.get(src.name.casefold())
+        if entry is None:
+            # A renamed original (e.g. new extension) that slugs to an existing photo keeps its entry.
+            entry = missing_by_file.pop(f"{slugify(src.stem)}.jpg", None)
+            if entry is not None:
+                missing.remove(entry)
+                print(f"  renamed  {entry['source']} -> {src.name}")
+                entry["source"] = src.name
+
+        stamp = source_stamp(src)
         stale = (
             force
-            or target is None
-            or not target.exists()
+            or entry is None
+            or entry.get("source_stamp") != stamp
+            or not (FULL_DIR / entry["file"]).exists()
             or not (THUMB_DIR / entry["file"]).exists()
-            or src.stat().st_mtime > target.stat().st_mtime
         )
         if not stale:
             continue
@@ -195,27 +233,38 @@ def process_originals(entries: list[dict], force: bool) -> list[dict]:
             with Image.open(src) as raw:
                 taken_on = capture_date(raw)
                 img = to_clean_srgb(raw)
-        except OSError as exc:
-            print(f"  skipped  {src.name}: {exc}")
+            if entry is None:
+                entry = {
+                    "file": unique_name(slugify(src.stem), taken),
+                    "source": src.name,
+                    "title": "",
+                    "date": taken_on,
+                    "alt": "",
+                }
+                entry["width"], entry["height"] = export(img, entry["file"])
+                new_entries.append(entry)
+            else:
+                entry["width"], entry["height"] = export(img, entry["file"])
+                if not entry.get("date"):
+                    entry["date"] = taken_on
+            entry["source_stamp"] = stamp
+        except Exception as exc:  # one unreadable or oversized file must not abort the run
+            print(f"  skipped  {src.name}: {type(exc).__name__}: {exc}")
             continue
 
-        if entry is None:
-            entry = {
-                "file": unique_name(slugify(src.stem), taken),
-                "source": src.name,
-                "title": "",
-                "date": taken_on,
-                "alt": "",
-            }
-            new_entries.append(entry)
-        elif not entry.get("date"):
-            entry["date"] = taken_on
-
-        entry["width"], entry["height"] = export(img, entry["file"])
         print(f"  exported {src.name} -> {entry['file']} ({entry['width']}x{entry['height']})")
 
+    if missing:
+        if prune:
+            removed += missing
+            entries = [e for e in entries if all(e is not m for m in missing)]
+        else:
+            names = ", ".join(e["source"] for e in missing)
+            print(f"  kept     {len(missing)} photo(s) whose original is not in _originals/: {names}")
+            print("           run with --prune to remove them from the gallery.")
+
     new_entries.sort(key=lambda e: (e["date"] or "9999", e["source"]))
-    return entries + new_entries
+    return entries + new_entries, removed
 
 
 DEMO_RATIOS = [(3, 2), (2, 3), (1, 1), (16, 9), (4, 5), (3, 2),
@@ -270,7 +319,7 @@ def demo_entries(entries: list[dict]) -> list[dict]:
 
 def gallery_html(entries: list[dict]) -> str:
     lines = []
-    for i, e in enumerate(entries):
+    for e in entries:
         thumb = THUMB_DIR / e["file"]
         if not thumb.exists() or not (FULL_DIR / e["file"]).exists():
             print(f"  warning  missing image files for {e['file']}, left out of the gallery")
@@ -279,14 +328,21 @@ def gallery_html(entries: list[dict]) -> str:
             tw, th = t.size
         title = e.get("title") or ""
         alt = e.get("alt") or title or "Untitled photograph"
-        loading = "eager" if i < EAGER_COUNT else "lazy"
+        n = len(lines)
+        loading = 'loading="eager" fetchpriority="high"' if n == 0 else (
+            'loading="eager"' if n < EAGER_COUNT else 'loading="lazy"')
+        ar = e["width"] / e["height"]
+        # Tile width is ar x row height, where the row height is clamp(130px, 22vw, 320px) in style.css.
+        sizes = f"(min-width: 1455px) {ar * 320:.0f}px, (min-width: 591px) {ar * 22:.1f}vw, {ar * 130:.0f}px"
         a = html.escape
+        f = a(e["file"])
         lines.append(
-            f'      <a href="images/full/{a(e["file"])}" data-pswp-width="{e["width"]}" '
+            f'      <a href="images/full/{f}" data-pswp-width="{e["width"]}" '
             f'data-pswp-height="{e["height"]}" data-title="{a(title)}" '
-            f'data-date="{a(e.get("date") or "")}" style="--ar:{e["width"] / e["height"]:.4f}">\n'
-            f'        <img src="images/thumbs/{a(e["file"])}" width="{tw}" height="{th}" '
-            f'loading="{loading}" decoding="async" alt="{a(alt)}">\n'
+            f'data-date="{a(e.get("date") or "")}" style="--ar:{ar:.4f}">\n'
+            f'        <img src="images/thumbs/{f}" '
+            f'srcset="images/thumbs/{f} {tw}w, images/full/{f} {e["width"]}w" sizes="{sizes}" '
+            f'width="{tw}" height="{th}" {loading} decoding="async" alt="{a(alt)}">\n'
             f"      </a>"
         )
     if not lines:
@@ -310,28 +366,56 @@ def update_index(entries: list[dict]) -> None:
 
     shown = [e for e in entries if (FULL_DIR / e["file"]).exists()]
     if shown:
-        og = f"{SITE_URL}/images/full/{shown[0]['file']}"
-        page = re.sub(r'(<meta property="og:image" content=")[^"]*(")',
-                      lambda m: m[1] + html.escape(og) + m[2], page)
+        first = shown[0]
+        og = {
+            "og:image": f"{SITE_URL}/images/full/{first['file']}",
+            "og:image:width": str(first["width"]),
+            "og:image:height": str(first["height"]),
+        }
+        page = set_og(page, og)
+        if ABOUT_FILE.exists():
+            with ABOUT_FILE.open(encoding="utf-8", newline="") as f:
+                about = f.read()
+            updated = set_og(about, og)
+            if updated != about:
+                write_atomic(ABOUT_FILE, updated)
 
-    with INDEX_FILE.open("w", encoding="utf-8", newline="") as f:
-        f.write(page)
+    write_atomic(INDEX_FILE, page)
+
+
+def set_og(page: str, og: dict[str, str]) -> str:
+    """Update the content of existing <meta property="og:..."> tags; tags that are absent are left out."""
+    for prop, value in og.items():
+        page = re.sub(rf'(<meta property="{re.escape(prop)}" content=")[^"]*(")',
+                      lambda m: m[1] + html.escape(value) + m[2], page)
+    return page
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--demo", action="store_true", help="(re)create 12 placeholder photos")
     parser.add_argument("--force", action="store_true", help="re-export every original")
+    parser.add_argument("--prune", action="store_true",
+                        help="remove photos whose original is no longer in _originals/")
     args = parser.parse_args()
 
     entries = load_entries()
     if args.demo:
         entries = demo_entries(entries)
+        removed: list[dict] = []
     else:
-        entries = process_originals(entries, args.force)
+        entries, removed = process_originals(entries, args.force, args.prune)
 
     save_entries(entries)
     update_index(entries)
+
+    # Delete files only after the JSON and HTML no longer reference them.
+    still_used = {e["file"] for e in entries}
+    for e in removed:
+        if e["file"] not in still_used:
+            remove_outputs(e["file"])
+            print(f"  removed  {e['file']}")
+
     print(f"Gallery updated: {len(entries)} photo(s). Edit data/photos.json for titles and order.")
 
 
