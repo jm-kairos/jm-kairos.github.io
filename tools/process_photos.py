@@ -50,6 +50,7 @@ MEDIUM_DIR = ROOT / "images" / "medium"
 THUMB_DIR = ROOT / "images" / "thumbs"
 DATA_FILE = ROOT / "data" / "photos.json"
 INDEX_FILE = ROOT / "index.html"
+EXPERIMENTS_FILE = ROOT / "experiments.html"
 ABOUT_FILE = ROOT / "about.html"
 
 SITE_URL = "https://jm-kairos.github.io"
@@ -63,9 +64,7 @@ INPUT_EXTS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
 
 START_MARK = "<!-- GALLERY:START"
 END_MARK = "<!-- GALLERY:END -->"
-EXP_START_MARK = "<!-- EXPERIMENTS:START"
-EXP_END_MARK = "<!-- EXPERIMENTS:END -->"
-EXPERIMENTS = "experiments"  # value of an entry's "section" key for edited images
+EXPERIMENTS = "experiments"  # value of an entry's "section" key for edited images (experiments.html)
 
 EXIF_IFD = 0x8769
 TAG_DATETIME_ORIGINAL = 36867
@@ -357,9 +356,10 @@ def gallery_html(entries: list[dict], eager: bool = True, indent: str = "      "
                 srcset += f", {versioned('medium', medium)} {m.size[0]}w"
         title = e.get("title") or ""
         alt = e.get("alt") or title or "Untitled photograph"
+        tags = [str(t).strip() for t in e.get("tags") or [] if str(t).strip()]
         n = len(lines)
         if not eager:
-            loading = 'loading="lazy"'
+            loading = 'loading="eager" fetchpriority="high"' if n == 0 else 'loading="lazy"'
         else:
             loading = 'loading="eager" fetchpriority="high"' if n == 0 else (
                 'loading="eager"' if n < EAGER_COUNT else 'loading="lazy"')
@@ -368,73 +368,75 @@ def gallery_html(entries: list[dict], eager: bool = True, indent: str = "      "
         sizes = f"(min-width: 1455px) {ar * 320:.0f}px, (min-width: 591px) {ar * 22:.1f}vw, {ar * 130:.0f}px"
         a = html.escape
         i = indent
+        tag_attr = f' data-tags="{a(" ".join(tags))}"' if tags else ""
+        chips = "".join(f'<span class="tag">{a(t)}</span>' for t in tags)
+        tag_html = f'\n{i}  <span class="tags">{chips}</span>' if tags else ""
         lines.append(
             f'{i}<a href="{versioned("full", full)}" data-pswp-width="{e["width"]}" '
             f'data-pswp-height="{e["height"]}" data-title="{a(title)}" '
-            f'data-date="{a(e.get("date") or "")}" style="--ar:{ar:.4f}">\n'
+            f'data-date="{a(e.get("date") or "")}"{tag_attr} style="--ar:{ar:.4f}">\n'
             f'{i}  <img src="{thumb_url}" '
             f'srcset="{srcset}" sizes="{sizes}" '
-            f'width="{tw}" height="{th}" {loading} decoding="async" alt="{a(alt)}">\n'
+            f'width="{tw}" height="{th}" {loading} decoding="async" alt="{a(alt)}">'
+            f"{tag_html}\n"
             f"{i}</a>"
         )
-    if not lines and eager:
-        lines.append(f'{indent}<p class="gallery-empty">Photos coming soon.</p>')
+    if not lines:
+        lines.append(f'{indent}<p class="gallery-empty">'
+                     f'{"Photos coming soon." if eager else "Nothing here yet."}</p>')
     return "\n".join(lines)
 
 
-def experiments_html(entries: list[dict]) -> str:
-    """The whole Experiments section, or nothing when there are no edited images."""
-    tiles = gallery_html(entries, eager=False, indent="        ")
-    if not tiles:
-        return ""
-    return "\n".join([
-        '    <section class="experiments" aria-labelledby="experiments-title">',
-        '      <h2 id="experiments-title">Experiments</h2>',
-        '      <p class="section-note">Digitally edited versions of photographs from the gallery.</p>',
-        '      <div class="gallery" id="experiments">',
-        tiles,
-        "      </div>",
-        "    </section>",
-    ])
-
-
-def replace_block(page: str, start_mark: str, end_mark: str, block: str, nl: str) -> str:
+def replace_block(page: str, start_mark: str, end_mark: str, block: str, nl: str, name: str) -> str:
     start = page.find(start_mark)
     end = page.find(end_mark)
     if start < 0 or end < start:
-        sys.exit(f"Markers {start_mark!r} not found in {INDEX_FILE.name}")
+        sys.exit(f"Markers {start_mark!r} not found in {name}")
     start = page.index("-->", start) + 3
-    body = nl + block.replace("\n", nl) + nl if block else nl
-    return page[:start] + body + page[end:]
+    return page[:start] + nl + block.replace("\n", nl) + nl + page[end:]
+
+
+def og_for(entry: dict) -> dict[str, str]:
+    return {
+        "og:image": f"{SITE_URL}/images/full/{entry['file']}",
+        "og:image:width": str(entry["width"]),
+        "og:image:height": str(entry["height"]),
+    }
+
+
+def rewrite(path: Path, transform) -> None:
+    with path.open(encoding="utf-8", newline="") as f:
+        page = f.read()
+    nl = "\r\n" if "\r\n" in page else "\n"
+    updated = transform(page, nl)
+    if updated != page:
+        write_atomic(path, updated)
 
 
 def update_index(entries: list[dict]) -> None:
-    with INDEX_FILE.open(encoding="utf-8", newline="") as f:
-        page = f.read()
-    nl = "\r\n" if "\r\n" in page else "\n"
-
+    """Rewrite the gallery on index.html and experiments.html, and the og:image previews."""
     main_entries = [e for e in entries if e.get("section") != EXPERIMENTS]
     exp_entries = [e for e in entries if e.get("section") == EXPERIMENTS]
-    page = replace_block(page, START_MARK, END_MARK, gallery_html(main_entries), nl)
-    page = replace_block(page, EXP_START_MARK, EXP_END_MARK, experiments_html(exp_entries), nl)
+    main_shown = [e for e in main_entries if (FULL_DIR / e["file"]).exists()]
+    exp_shown = [e for e in exp_entries if (FULL_DIR / e["file"]).exists()]
 
-    shown = [e for e in main_entries if (FULL_DIR / e["file"]).exists()]
-    if shown:
-        first = shown[0]
-        og = {
-            "og:image": f"{SITE_URL}/images/full/{first['file']}",
-            "og:image:width": str(first["width"]),
-            "og:image:height": str(first["height"]),
-        }
-        page = set_og(page, og)
-        if ABOUT_FILE.exists():
-            with ABOUT_FILE.open(encoding="utf-8", newline="") as f:
-                about = f.read()
-            updated = set_og(about, og)
-            if updated != about:
-                write_atomic(ABOUT_FILE, updated)
+    def index(page, nl):
+        page = replace_block(page, START_MARK, END_MARK, gallery_html(main_entries), nl, INDEX_FILE.name)
+        return set_og(page, og_for(main_shown[0])) if main_shown else page
 
-    write_atomic(INDEX_FILE, page)
+    def experiments(page, nl):
+        page = replace_block(page, START_MARK, END_MARK, gallery_html(exp_entries, eager=False), nl,
+                             EXPERIMENTS_FILE.name)
+        first = (exp_shown or main_shown or [None])[0]
+        return set_og(page, og_for(first)) if first else page
+
+    rewrite(INDEX_FILE, index)
+    if EXPERIMENTS_FILE.exists():
+        rewrite(EXPERIMENTS_FILE, experiments)
+    elif exp_entries:
+        print(f"  warning  {EXPERIMENTS_FILE.name} is missing; experiments entries are not shown")
+    if ABOUT_FILE.exists() and main_shown:
+        rewrite(ABOUT_FILE, lambda page, nl: set_og(page, og_for(main_shown[0])))
 
 
 def set_og(page: str, og: dict[str, str]) -> str:

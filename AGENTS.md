@@ -21,7 +21,8 @@ lightbox, the theme toggle and the email link.
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Home / gallery. Blocks between `<!-- GALLERY:START` / `<!-- GALLERY:END -->` and `<!-- EXPERIMENTS:START` / `<!-- EXPERIMENTS:END -->` are **generated** |
+| `index.html` | Home / gallery. Block between `<!-- GALLERY:START` / `<!-- GALLERY:END -->` is **generated** |
+| `experiments.html` | "Experiments" tab: edited images (`"section": "experiments"`); same generated `GALLERY` block, grid id `#experiments` |
 | `about.html` | Bio (English, then Portuguese below an ornamental divider), *kairos* definition, contact, portrait placeholder |
 | `404.html` | Custom 404, served by Pages for any missing URL → **uses absolute paths** (`/css/...`) |
 | `css/style.css` | All styles: theme variables, justified gallery, About layout, LaTeX-style typography |
@@ -41,8 +42,9 @@ lightbox, the theme toggle and the email link.
 
 ## Invariants — do not break these
 
-1. **Never hand-edit generated parts.** The gallery and Experiments blocks in `index.html`, the `og:image`,
-   `og:image:width`, `og:image:height` meta tags in `index.html`, and `og:image` in `about.html` are
+1. **Never hand-edit generated parts.** The `GALLERY` blocks in `index.html` and `experiments.html`,
+   the `og:image`, `og:image:width`, `og:image:height` meta tags in both of them, and `og:image` in
+   `about.html` are
    rewritten by the script. Change `data/photos.json` or the script instead, then run it.
    The OG rewrite is a regex that needs the exact form `<meta property="og:..." content="...">`
    (attribute order and double quotes); reformatting those tags silently stops the updates. With an
@@ -62,14 +64,16 @@ lightbox, the theme toggle and the email link.
 5. **No third-party requests.** Fonts, scripts and styles are self-hosted on purpose (privacy,
    GDPR, speed). Do not add CDNs, Google Fonts, analytics or trackers.
 6. **Theme bootstrap is duplicated** as an inline `<script>` in the `<head>` of `index.html`,
-   `about.html` and `404.html` (it must run before first paint to avoid a theme flash). If you
-   change it, change all three. Its colours, `BAR_COLOURS` in `theme.js`, the `theme-color` meta
+   `experiments.html`, `about.html` and `404.html` (it must run before first paint to avoid a theme
+   flash). If you change it, change all four. Its colours, `BAR_COLOURS` in `theme.js`, the `theme-color` meta
    tags and `--bg` in `style.css` must stay in sync (`#fafaf8` light, `#0e0e0e` dark).
 7. **`sizes` is tied to the CSS row height.** The gallery row height is
    `--row-h: clamp(130px, 22vw, 320px)` in `style.css`; `gallery_html()` in the script emits
    `sizes="(min-width: 1455px) {ar*320}px, (min-width: 591px) {ar*22}vw, {ar*130}px"`
    (1455 = 320/0.22, 591 = 130/0.22). Change both together.
-8. **Shared header/footer are copied** into all three pages (no templating). Keep them consistent.
+8. **Shared header/footer are copied** into all four pages (no templating), including the menu
+   Gallery · Experiments · About (absolute links in `404.html`). Keep them consistent, and add new
+   pages to `sitemap.xml`.
 9. **Portuguese text is European Portuguese** (`lang="pt-PT"`), e.g. "câmara", "seleção", "contacto".
 
 ## Photo pipeline (`tools/process_photos.py`)
@@ -112,11 +116,13 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 | `width`, `height` | script | Dimensions of the `full` image |
 | `source_stamp` | script | `[size, mtime_ns]` of the original, for change detection |
 | `demo` | script | Present and `true` only on placeholder entries |
-| `section` | **owner** | `"experiments"` puts the entry in the Experiments section (own heading, grid and lightbox) below the gallery; absent = main gallery |
+| `section` | **owner** | `"experiments"` puts the entry on the Experiments page (`experiments.html`) instead of the main gallery |
+| `tags` | **owner** | Optional list, e.g. `["dreamcore"]`: shown as small labels on the tile and as `#tag` in the lightbox caption (`data-tags`) |
 
 The first main-gallery entry is the LCP image (`fetchpriority="high"`) and the Open Graph preview
-image; the first `EAGER_COUNT` (4) main thumbnails load eagerly, the rest (and all Experiments) lazily.
-The Experiments `<section>` is generated only when an entry has `"section": "experiments"`.
+image of `index.html` and `about.html`; the first `EAGER_COUNT` (4) main thumbnails load eagerly,
+the rest lazily. On `experiments.html` the first tile is high-priority and is also its OG image.
+An Experiments page with no entries shows "Nothing here yet."
 
 - Gallery image URLs carry a content hash (`images/full/x.jpg?v=<8 hex>`), so an edited photo gets
   a new URL and browsers/CDN can't serve a stale copy; unchanged photos keep their URL (exports
@@ -133,9 +139,10 @@ The Experiments `<section>` is generated only when an entry has `"section": "exp
 - **Gallery layout:** flex rows; each `<a>` has `style="--ar:<w/h>"`, `flex-grow: var(--ar)`,
   `flex-basis: calc(var(--ar) * var(--row-h))`, plus a `::after` filler so the last row isn't
   stretched. No cropping.
-- **Lightbox:** PhotoSwipe v5 via `PhotoSwipeLightbox` (`gallery: "#gallery, #experiments"` — each
-  grid is a separate lightbox gallery, so swiping never mixes them; `children: "a"`);
-  links carry `data-pswp-width/height`, `data-title`, `data-date`. Caption element registered on
+- **Lightbox:** PhotoSwipe v5 via `PhotoSwipeLightbox` (`gallery: "#gallery, #experiments"`, whichever
+  exists on the page; `children: "a"`);
+  links carry `data-pswp-width/height`, `data-title`, `data-date`, optional `data-tags`. Caption is
+  "Title · 11 Dec 2026 · #tag", registered on
   `uiRegister`; dialog gets `aria-label="Photo viewer"` and `aria-modal` on `afterInit`.
 - **Theme toggle** is rendered `hidden` and revealed by `theme.js`; `.theme-toggle[hidden]` uses
   `visibility: hidden` (not `display: none`) to reserve space and avoid layout shift.
@@ -152,11 +159,11 @@ The Experiments `<section>` is generated only when an entry has `"section": "exp
 - Home tagline is the Cartier-Bresson quote; meta description is "Street photography by João Filipe Mota."
 - Bios are short and mention the master's in Mathematics and the camera ("xm5").
 - Email is shown (obfuscated) plus Instagram `@joaofsmota`.
-- Heavily edited versions never replace or sit among the documentary photos: they go in the
-  **Experiments** section below the gallery (`"section": "experiments"`), each titled after its
-  original plus an "(… edit)" label. Currently "Untitled 06 (dreamcore edit)"
-  (`dscf0082-dreamcore.jpg`, made from the RAW `DSCF0081.RAF`); keep its number paired with
-  "Untitled 06" if titles are renumbered.
+- Heavily edited versions never replace or sit among the documentary photos: they go on the
+  **Experiments** tab/page (`"section": "experiments"`), each titled after its original plus an
+  "(… edit)" label and tagged with its style. Currently "Untitled 06 (dreamcore edit)", tag
+  `dreamcore` (`dscf0082-dreamcore.jpg`, made from the RAW `DSCF0081.RAF`); keep its number paired
+  with "Untitled 06" if titles are renumbered.
 
 ## Verifying a change
 

@@ -21,7 +21,8 @@ function formatDate(iso) {
 
 function captionFor(el) {
   if (!el) return "";
-  return [el.dataset.title, formatDate(el.dataset.date)].filter(Boolean).join(" · ");
+  const tags = (el.dataset.tags || "").split(/\s+/).filter(Boolean).map((t) => "#" + t).join(" ");
+  return [el.dataset.title, formatDate(el.dataset.date), tags].filter(Boolean).join(" · ");
 }
 
 // Each grid (#gallery, #experiments) is its own lightbox gallery, so swiping never mixes them.

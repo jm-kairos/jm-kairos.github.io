@@ -264,23 +264,42 @@ main {
   color: var(--muted);
 }
 
-/* Experiments: edited images, kept apart from the documentary gallery. */
-.experiments {
-  margin-top: 72px;
-  padding-top: 28px;
-  border-top: 1px solid var(--line);
-}
-
-.experiments h2 {
-  margin: 0;
-  font-size: 1.35rem;
+/* Experiments page: edited images, kept apart from the documentary gallery. */
+.page-title {
+  margin: 8px 0 4px;
+  font-size: 2.1rem;
   font-weight: 700;
 }
 
 .section-note {
-  margin: 4px 0 20px;
+  margin: 0 0 24px;
   color: var(--muted);
   font-style: italic;
+}
+
+/* Tags (e.g. "dreamcore"): small label in the corner of a gallery tile. */
+.gallery a {
+  position: relative;
+}
+
+.tags {
+  position: absolute;
+  left: 8px;
+  bottom: 8px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.tag {
+  padding: 1px 8px 2px;
+  border-radius: 3px;
+  background: rgba(14, 14, 14, 0.55);
+  color: #fff;
+  font-size: 0.8rem;
+  font-style: italic;
+  letter-spacing: 0.02em;
 }
 
 @media (max-width: 560px) {
