@@ -54,3 +54,5 @@ Only do this once you own the domain; a `CNAME` file for a domain you don't cont
 4. Update `SITE_URL` in `tools/process_photos.py` and the canonical/`og:` URLs in the HTML pages.
 
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
+Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font
+License in `fonts/`. Lightbox: PhotoSwipe (MIT, `js/vendor/photoswipe/LICENSE`).
