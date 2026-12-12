@@ -39,7 +39,7 @@ If `_originals/` is empty (e.g. on another computer), the script only rebuilds t
 
 ## Placeholders to replace
 
-Search the project for `TODO:` — tagline, description, About bio, email and Instagram.
+Search the project for `TODO:` — tagline, description and the About bio (English and Portuguese).
 
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
 Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font

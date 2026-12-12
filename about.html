@@ -22,6 +22,7 @@
   </script>
   <link rel="stylesheet" href="css/style.css">
   <script src="js/theme.js" defer></script>
+  <script src="js/contact.js" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -72,10 +73,13 @@
 
     <h2>Contact</h2>
     <ul class="contact">
-      <!-- TODO: replace email -->
-      <li><span>Email</span> <a href="mailto:hello@example.com">hello@example.com</a></li>
-      <!-- TODO: replace Instagram handle and link -->
-      <li><span>Instagram</span> <a href="https://instagram.com/example" rel="me noopener" target="_blank">@jfm.street</a></li>
+      <li>
+        <span>Email</span>
+        <!-- Address is stored reversed and assembled by js/contact.js to keep it away from spam bots. -->
+        <a class="js-email" data-u="vneoaojatom" data-d="moc.liamg" hidden></a>
+        <noscript>motajoaoenv [at] gmail [dot] com</noscript>
+      </li>
+      <li><span>Instagram</span> <a href="https://www.instagram.com/joaofsmota/" rel="me noopener" target="_blank">@joaofsmota</a></li>
     </ul>
 
     <p class="note">
