@@ -29,6 +29,10 @@ GitHub; a local Python script prepares the photos and writes the gallery into `i
    git push
    ```
 
+   The site updates about a minute after the push. GitHub Pages lets browsers cache pages for up
+   to 10 minutes, so if you still see the old version, hard-refresh (Ctrl+F5 / Ctrl+Shift+R) or
+   open it in a private window.
+
 Other options: `--force` re-exports every original, `--demo` recreates the placeholder photos.
 If `_originals/` is empty (e.g. on another computer), the script only rebuilds the HTML from
 `data/photos.json` and never deletes anything.
