@@ -1,122 +1,29 @@
 [
   {
-    "file": "untitled-01.jpg",
-    "source": null,
-    "demo": true,
+    "file": "dscf0024.jpg",
+    "source": "DSCF0024.JPG",
     "title": "Untitled 01",
-    "date": "2026-01-06",
-    "alt": "Grey placeholder image, 3:2",
+    "date": "2026-12-11",
+    "alt": "Low golden sunlight under a steel canopy; a man with a shopping bag walks past a wavy metal facade while people wait in the distance on cobblestones",
     "width": 2048,
     "height": 1365
   },
   {
-    "file": "untitled-02.jpg",
-    "source": null,
-    "demo": true,
+    "file": "dscf0020.jpg",
+    "source": "DSCF0020.JPG",
     "title": "Untitled 02",
-    "date": "2026-02-11",
-    "alt": "Grey placeholder image, 2:3",
-    "width": 1365,
-    "height": 2048
+    "date": "2026-12-11",
+    "alt": "Tall white apartment blocks with balconies and a black fire escape, framed between a bare concrete wall and a glass office building",
+    "width": 2048,
+    "height": 1365
   },
   {
-    "file": "untitled-03.jpg",
-    "source": null,
-    "demo": true,
+    "file": "dscf0038.jpg",
+    "source": "DSCF0038.JPG",
     "title": "Untitled 03",
-    "date": "2026-03-16",
-    "alt": "Grey placeholder image, 1:1",
-    "width": 2048,
-    "height": 2048
-  },
-  {
-    "file": "untitled-04.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 04",
-    "date": "2026-04-21",
-    "alt": "Grey placeholder image, 16:9",
-    "width": 2048,
-    "height": 1152
-  },
-  {
-    "file": "untitled-05.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 05",
-    "date": "2026-05-26",
-    "alt": "Grey placeholder image, 4:5",
-    "width": 1638,
-    "height": 2048
-  },
-  {
-    "file": "untitled-06.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 06",
-    "date": "2026-06-04",
-    "alt": "Grey placeholder image, 3:2",
-    "width": 2048,
-    "height": 1365
-  },
-  {
-    "file": "untitled-07.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 07",
-    "date": "2026-07-09",
-    "alt": "Grey placeholder image, 2:3",
+    "date": "2026-12-11",
+    "alt": "Headless winged statue on a curved concrete arch against a pale pink tower, with a strip of windows and tree leaves at the edges",
     "width": 1365,
     "height": 2048
-  },
-  {
-    "file": "untitled-08.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 08",
-    "date": "2026-08-14",
-    "alt": "Grey placeholder image, 3:2",
-    "width": 2048,
-    "height": 1365
-  },
-  {
-    "file": "untitled-09.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 09",
-    "date": "2026-09-19",
-    "alt": "Grey placeholder image, 5:4",
-    "width": 2048,
-    "height": 1638
-  },
-  {
-    "file": "untitled-10.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 10",
-    "date": "2026-10-24",
-    "alt": "Grey placeholder image, 9:16",
-    "width": 1152,
-    "height": 2048
-  },
-  {
-    "file": "untitled-11.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 11",
-    "date": "2026-11-02",
-    "alt": "Grey placeholder image, 3:2",
-    "width": 2048,
-    "height": 1365
-  },
-  {
-    "file": "untitled-12.jpg",
-    "source": null,
-    "demo": true,
-    "title": "Untitled 12",
-    "date": "2026-12-07",
-    "alt": "Grey placeholder image, 4:3",
-    "width": 2048,
-    "height": 1536
   }
 ]
