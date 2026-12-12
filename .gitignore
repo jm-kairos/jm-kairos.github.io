@@ -1,0 +1,7 @@
+# Full-resolution exports stay on your computer; only processed images are published.
+_originals/
+
+__pycache__/
+.venv/
+.DS_Store
+Thumbs.db

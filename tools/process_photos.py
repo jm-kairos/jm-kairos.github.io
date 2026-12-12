@@ -1,0 +1,340 @@
+#!/usr/bin/env python3
+"""Prepare photos for the gallery and regenerate the gallery HTML.
+
+Usage (from the repository root):
+    python tools/process_photos.py           # process _originals/, rebuild index.html
+    python tools/process_photos.py --demo    # (re)create 12 grey placeholder photos
+    python tools/process_photos.py --force   # re-export every original
+
+For each image in _originals/ the script:
+  * reads the capture date from EXIF (before stripping it),
+  * fixes rotation and converts to sRGB,
+  * writes images/full/<name>.jpg (2048px) and images/thumbs/<name>.jpg (800px),
+  * strips ALL metadata (GPS, camera serial, ...) except the sRGB colour profile,
+  * adds new photos to the end of data/photos.json, keeping titles/order you edited,
+  * removes generated files for originals that no longer exist,
+  * rewrites the gallery block in index.html and the og:image preview.
+
+data/photos.json is the file to edit by hand: change titles, dates and alt text,
+and reorder entries to reorder the gallery. Then run the script again.
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import io
+import json
+import re
+import sys
+import unicodedata
+from datetime import date
+from pathlib import Path
+
+try:
+    from PIL import Image, ImageCms, ImageDraw, ImageFont, ImageOps
+except ImportError:
+    sys.exit("Pillow is required: pip install -r tools/requirements.txt")
+
+ROOT = Path(__file__).resolve().parent.parent
+ORIGINALS = ROOT / "_originals"
+FULL_DIR = ROOT / "images" / "full"
+THUMB_DIR = ROOT / "images" / "thumbs"
+DATA_FILE = ROOT / "data" / "photos.json"
+INDEX_FILE = ROOT / "index.html"
+
+# TODO: change to the custom domain once it is live.
+SITE_URL = "https://jm-kairos.github.io"
+
+FULL_SIZE = 2048
+THUMB_SIZE = 800
+JPEG_QUALITY = 82
+EAGER_COUNT = 4  # first N thumbnails load immediately; the rest lazily
+INPUT_EXTS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
+
+START_MARK = "<!-- GALLERY:START"
+END_MARK = "<!-- GALLERY:END -->"
+
+EXIF_IFD = 0x8769
+TAG_DATETIME_ORIGINAL = 36867
+TAG_DATETIME = 306
+
+SRGB_PROFILE = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
+SRGB_BYTES = SRGB_PROFILE.tobytes()
+
+
+def slugify(name: str) -> str:
+    text = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    text = re.sub(r"[^a-zA-Z0-9]+", "-", text).strip("-").lower()
+    return text or "photo"
+
+
+def capture_date(img: Image.Image) -> str:
+    exif = img.getexif()
+    raw = exif.get_ifd(EXIF_IFD).get(TAG_DATETIME_ORIGINAL) or exif.get(TAG_DATETIME)
+    if isinstance(raw, bytes):
+        raw = raw.decode(errors="ignore")
+    m = re.match(r"(\d{4}):(\d{2}):(\d{2})", str(raw or ""))
+    return f"{m[1]}-{m[2]}-{m[3]}" if m else ""
+
+
+def to_clean_srgb(img: Image.Image) -> Image.Image:
+    """Return an upright RGB image in sRGB with no metadata attached."""
+    img = ImageOps.exif_transpose(img)
+    icc = img.info.get("icc_profile")
+
+    if img.mode not in ("RGB", "L", "CMYK"):
+        img = img.convert("RGBA" if "A" in img.getbands() else "RGB")
+        if img.mode == "RGBA":
+            bg = Image.new("RGB", img.size, (255, 255, 255))
+            bg.paste(img, mask=img.getchannel("A"))
+            img = bg
+
+    if icc:
+        try:
+            src = ImageCms.ImageCmsProfile(io.BytesIO(icc))
+            img = ImageCms.profileToProfile(img, src, SRGB_PROFILE, outputMode="RGB")
+        except (ImageCms.PyCMSError, OSError):
+            img = img.convert("RGB")
+    else:
+        img = img.convert("RGB")
+
+    img.info.clear()
+    return img
+
+
+def save_jpeg(img: Image.Image, path: Path, max_size: int) -> tuple[int, int]:
+    out = img.copy()
+    out.thumbnail((max_size, max_size), Image.LANCZOS)
+    out.info.clear()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # No exif/xmp arguments are passed, so no metadata is written; only the sRGB profile.
+    out.save(
+        path,
+        "JPEG",
+        quality=JPEG_QUALITY,
+        optimize=True,
+        progressive=True,
+        subsampling="4:2:0",
+        icc_profile=SRGB_BYTES,
+    )
+    return out.size
+
+
+def export(img: Image.Image, filename: str) -> tuple[int, int]:
+    width, height = save_jpeg(img, FULL_DIR / filename, FULL_SIZE)
+    save_jpeg(img, THUMB_DIR / filename, THUMB_SIZE)
+    return width, height
+
+
+def remove_outputs(filename: str) -> None:
+    for folder in (FULL_DIR, THUMB_DIR):
+        (folder / filename).unlink(missing_ok=True)
+
+
+def load_entries() -> list[dict]:
+    if not DATA_FILE.exists():
+        return []
+    with DATA_FILE.open(encoding="utf-8") as f:
+        return json.load(f)
+
+
+def save_entries(entries: list[dict]) -> None:
+    DATA_FILE.parent.mkdir(parents=True, exist_ok=True)
+    with DATA_FILE.open("w", encoding="utf-8", newline="\n") as f:
+        json.dump(entries, f, ensure_ascii=False, indent=2)
+        f.write("\n")
+
+
+def unique_name(stem: str, taken: set[str]) -> str:
+    name = f"{stem}.jpg"
+    n = 2
+    while name in taken:
+        name = f"{stem}-{n}.jpg"
+        n += 1
+    taken.add(name)
+    return name
+
+
+def process_originals(entries: list[dict], force: bool) -> list[dict]:
+    originals = sorted(
+        p for p in ORIGINALS.glob("*") if p.is_file() and p.suffix.lower() in INPUT_EXTS
+    )
+    if not originals:
+        print(f"No photos in {ORIGINALS.relative_to(ROOT)}/ - skipping processing and clean-up.")
+        return entries
+
+    by_source = {e["source"]: e for e in entries if e.get("source")}
+
+    # Real photos replace the demo placeholders, and deleted originals are cleaned up.
+    kept = []
+    present = {p.name for p in originals}
+    for e in entries:
+        if e.get("demo") or (e.get("source") and e["source"] not in present):
+            remove_outputs(e["file"])
+            print(f"  removed  {e['file']}")
+        else:
+            kept.append(e)
+    entries = kept
+
+    taken = {e["file"] for e in entries}
+    new_entries = []
+    for src in originals:
+        entry = by_source.get(src.name)
+        target = FULL_DIR / entry["file"] if entry else None
+        stale = (
+            force
+            or target is None
+            or not target.exists()
+            or not (THUMB_DIR / entry["file"]).exists()
+            or src.stat().st_mtime > target.stat().st_mtime
+        )
+        if not stale:
+            continue
+
+        try:
+            with Image.open(src) as raw:
+                taken_on = capture_date(raw)
+                img = to_clean_srgb(raw)
+        except OSError as exc:
+            print(f"  skipped  {src.name}: {exc}")
+            continue
+
+        if entry is None:
+            entry = {
+                "file": unique_name(slugify(src.stem), taken),
+                "source": src.name,
+                "title": "",
+                "date": taken_on,
+                "alt": "",
+            }
+            new_entries.append(entry)
+        elif not entry.get("date"):
+            entry["date"] = taken_on
+
+        entry["width"], entry["height"] = export(img, entry["file"])
+        print(f"  exported {src.name} -> {entry['file']} ({entry['width']}x{entry['height']})")
+
+    new_entries.sort(key=lambda e: (e["date"] or "9999", e["source"]))
+    return entries + new_entries
+
+
+DEMO_RATIOS = [(3, 2), (2, 3), (1, 1), (16, 9), (4, 5), (3, 2),
+               (2, 3), (3, 2), (5, 4), (9, 16), (3, 2), (4, 3)]
+
+
+def demo_entries(entries: list[dict]) -> list[dict]:
+    for e in entries:
+        if e.get("demo"):
+            remove_outputs(e["file"])
+    entries = [e for e in entries if not e.get("demo")]
+
+    try:
+        font_cache: dict[int, ImageFont.ImageFont] = {}
+        ImageFont.load_default(size=10)
+    except TypeError:
+        font_cache = None  # very old Pillow: fixed-size bitmap font only
+
+    demos = []
+    for i, (rw, rh) in enumerate(DEMO_RATIOS, start=1):
+        scale = FULL_SIZE / max(rw, rh)
+        size = (round(rw * scale), round(rh * scale))
+        lo, hi = 70 + (i * 7) % 50, 150 + (i * 11) % 60
+        grey = Image.linear_gradient("L").resize(size).point(lambda v: lo + v * (hi - lo) // 255)
+        img = Image.merge("RGB", (grey, grey, grey))
+
+        title = f"Untitled {i:02d}"
+        draw = ImageDraw.Draw(img)
+        px = size[1] // 14
+        if font_cache is not None:
+            font = font_cache.setdefault(px, ImageFont.load_default(size=px))
+        else:
+            font = ImageFont.load_default()
+        draw.text((size[0] / 2, size[1] / 2), f"{title}\n{rw}:{rh}", fill=(235, 235, 235),
+                  font=font, anchor="mm", align="center")
+
+        filename = f"untitled-{i:02d}.jpg"
+        width, height = export(img, filename)
+        demos.append({
+            "file": filename,
+            "source": None,
+            "demo": True,
+            "title": title,  # TODO: replace with real photos
+            "date": date(2026, (i - 1) % 12 + 1, 1 + (i * 5) % 27).isoformat(),
+            "alt": f"Grey placeholder image, {rw}:{rh}",
+            "width": width,
+            "height": height,
+        })
+        print(f"  demo     {filename} ({width}x{height})")
+    return demos + entries
+
+
+def gallery_html(entries: list[dict]) -> str:
+    lines = []
+    for i, e in enumerate(entries):
+        thumb = THUMB_DIR / e["file"]
+        if not thumb.exists() or not (FULL_DIR / e["file"]).exists():
+            print(f"  warning  missing image files for {e['file']}, left out of the gallery")
+            continue
+        with Image.open(thumb) as t:
+            tw, th = t.size
+        title = e.get("title") or ""
+        alt = e.get("alt") or title or "Untitled photograph"
+        loading = "eager" if i < EAGER_COUNT else "lazy"
+        a = html.escape
+        lines.append(
+            f'      <a href="images/full/{a(e["file"])}" data-pswp-width="{e["width"]}" '
+            f'data-pswp-height="{e["height"]}" data-title="{a(title)}" '
+            f'data-date="{a(e.get("date") or "")}" style="--ar:{e["width"] / e["height"]:.4f}">\n'
+            f'        <img src="images/thumbs/{a(e["file"])}" width="{tw}" height="{th}" '
+            f'loading="{loading}" decoding="async" alt="{a(alt)}">\n'
+            f"      </a>"
+        )
+    if not lines:
+        lines.append('      <p class="gallery-empty">Photos coming soon.</p>')
+    return "\n".join(lines)
+
+
+def update_index(entries: list[dict]) -> None:
+    with INDEX_FILE.open(encoding="utf-8", newline="") as f:
+        page = f.read()
+    nl = "\r\n" if "\r\n" in page else "\n"
+
+    start = page.find(START_MARK)
+    end = page.find(END_MARK)
+    if start < 0 or end < start:
+        sys.exit(f"Gallery markers not found in {INDEX_FILE.name}")
+    start = page.index("-->", start) + 3
+
+    block = gallery_html(entries).replace("\n", nl)
+    page = page[:start] + nl + block + nl + page[end:]
+
+    shown = [e for e in entries if (FULL_DIR / e["file"]).exists()]
+    if shown:
+        og = f"{SITE_URL}/images/full/{shown[0]['file']}"
+        page = re.sub(r'(<meta property="og:image" content=")[^"]*(")',
+                      lambda m: m[1] + html.escape(og) + m[2], page)
+
+    with INDEX_FILE.open("w", encoding="utf-8", newline="") as f:
+        f.write(page)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--demo", action="store_true", help="(re)create 12 placeholder photos")
+    parser.add_argument("--force", action="store_true", help="re-export every original")
+    args = parser.parse_args()
+
+    entries = load_entries()
+    if args.demo:
+        entries = demo_entries(entries)
+    else:
+        entries = process_originals(entries, args.force)
+
+    save_entries(entries)
+    update_index(entries)
+    print(f"Gallery updated: {len(entries)} photo(s). Edit data/photos.json for titles and order.")
+
+
+if __name__ == "__main__":
+    main()

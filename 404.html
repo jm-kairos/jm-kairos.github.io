@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Page not found — João Filipe Mota</title>
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <script>
+    (function () {
+      var t;
+      try { t = localStorage.getItem("theme"); } catch (e) {}
+      if (t !== "light" && t !== "dark") {
+        t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      }
+      document.documentElement.setAttribute("data-theme", t);
+    })();
+  </script>
+  <!-- Absolute paths: this page is served for any missing URL, at any depth. -->
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/">João Filipe Mota</a>
+    <nav aria-label="Main">
+      <a href="/">Gallery</a>
+      <a href="/about.html">About</a>
+    </nav>
+  </header>
+
+  <main id="main" class="prose">
+    <h1>Page not found</h1>
+    <p>This frame didn't make the edit. <a href="/">Back to the gallery</a>.</p>
+  </main>
+
+  <footer class="site-footer">
+    <p>© 2026 João Filipe Mota. All rights reserved.</p>
+  </footer>
+</body>
+</html>
