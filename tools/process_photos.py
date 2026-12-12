@@ -258,7 +258,7 @@ def demo_entries(entries: list[dict]) -> list[dict]:
             "file": filename,
             "source": None,
             "demo": True,
-            "title": title,  # TODO: replace with real photos
+            "title": title,
             "date": date(2026, (i - 1) % 12 + 1, 1 + (i * 5) % 27).isoformat(),
             "alt": f"Grey placeholder image, {rw}:{rh}",
             "width": width,
