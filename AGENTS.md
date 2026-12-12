@@ -164,9 +164,9 @@ An Experiments page with no entries shows "Nothing here yet."
 - Email is shown (obfuscated) plus Instagram `@joaofsmota`.
 - Heavily edited versions never replace or sit among the documentary photos: they go on the
   **Experiments** tab/page (`"section": "experiments"`), each titled after its original plus an
-  "(… edit)" label and tagged with its style. Currently "Untitled 06 (dreamcore edit)", tag
+  "(… edit)" label and tagged with its style. Currently "Untitled 05 (dreamcore edit)", tag
   `dreamcore` (`dscf0082-dreamcore.jpg`, made from the RAW `DSCF0081.RAF`); keep its number paired
-  with "Untitled 06" if titles are renumbered.
+  with its original "Untitled 05" (`dscf0082.jpg`) if titles are renumbered.
 
 ## Verifying a change
 
