@@ -15,7 +15,8 @@ GitHub; a local Python script prepares the photos and writes the gallery into `i
    python tools/process_photos.py
    ```
 
-   It resizes each photo (2048px full, 800px thumbnail), fixes rotation, converts to sRGB,
+   It resizes each photo (2048px for the lightbox, 1280px and 800px for the gallery), fixes
+   rotation, converts to sRGB,
    **strips all metadata including GPS**, adds new photos to `data/photos.json` and rebuilds the
    gallery. The first real run also removes the grey demo photos.
 3. Edit `data/photos.json`: set `title`, `date` (`YYYY-MM-DD`) and `alt` (a short description for

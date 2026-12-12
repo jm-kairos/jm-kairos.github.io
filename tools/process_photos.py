@@ -9,7 +9,8 @@ Usage (from the repository root):
 For each image in _originals/ the script:
   * reads the capture date from EXIF (before stripping it),
   * fixes rotation and converts to sRGB,
-  * writes images/full/<name>.jpg (2048px) and images/thumbs/<name>.jpg (800px),
+  * writes images/full/<name>.jpg (2048px, lightbox), images/medium/<name>.jpg (1280px,
+    high-density screens) and images/thumbs/<name>.jpg (800px, gallery),
   * strips ALL metadata (GPS, camera serial, ...) except the sRGB colour profile,
   * adds new photos to the end of data/photos.json, keeping titles/order you edited,
   * re-exports an original when its size or modification time changes,
@@ -44,6 +45,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 ORIGINALS = ROOT / "_originals"
 FULL_DIR = ROOT / "images" / "full"
+MEDIUM_DIR = ROOT / "images" / "medium"
 THUMB_DIR = ROOT / "images" / "thumbs"
 DATA_FILE = ROOT / "data" / "photos.json"
 INDEX_FILE = ROOT / "index.html"
@@ -51,8 +53,9 @@ ABOUT_FILE = ROOT / "about.html"
 
 SITE_URL = "https://jm-kairos.github.io"
 
-FULL_SIZE = 2048
-THUMB_SIZE = 800
+FULL_SIZE = 2048     # lightbox
+MEDIUM_SIZE = 1280   # gallery tiles on high-density screens
+THUMB_SIZE = 800     # gallery tiles
 JPEG_QUALITY = 82
 EAGER_COUNT = 4  # first N thumbnails load immediately; the rest lazily
 INPUT_EXTS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
@@ -65,7 +68,11 @@ TAG_DATETIME_ORIGINAL = 36867
 TAG_DATETIME = 306
 
 SRGB_PROFILE = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB"))
-SRGB_BYTES = SRGB_PROFILE.tobytes()
+# LittleCMS stamps the creation time into the ICC header (bytes 24-35); pin it so re-exports are
+# byte-identical and don't show up as changed files in git. The profile ID (84-99) is unset (zero).
+_icc = bytearray(SRGB_PROFILE.tobytes())
+_icc[24:36] = bytes.fromhex("07ea00010001000000000000")  # 2026-01-01 00:00:00
+SRGB_BYTES = bytes(_icc)
 
 
 def slugify(name: str) -> str:
@@ -143,13 +150,18 @@ def save_jpeg(img: Image.Image, path: Path, max_size: int) -> tuple[int, int]:
 
 def export(img: Image.Image, filename: str) -> tuple[int, int]:
     width, height = save_jpeg(img, FULL_DIR / filename, FULL_SIZE)
+    save_jpeg(img, MEDIUM_DIR / filename, MEDIUM_SIZE)
     save_jpeg(img, THUMB_DIR / filename, THUMB_SIZE)
     return width, height
 
 
 def remove_outputs(filename: str) -> None:
-    for folder in (FULL_DIR, THUMB_DIR):
+    for folder in (FULL_DIR, MEDIUM_DIR, THUMB_DIR):
         (folder / filename).unlink(missing_ok=True)
+
+
+def outputs_exist(filename: str) -> bool:
+    return all((folder / filename).exists() for folder in (FULL_DIR, MEDIUM_DIR, THUMB_DIR))
 
 
 def write_atomic(path: Path, text: str) -> None:
@@ -223,8 +235,7 @@ def process_originals(entries: list[dict], force: bool, prune: bool) -> tuple[li
             force
             or entry is None
             or entry.get("source_stamp") != stamp
-            or not (FULL_DIR / entry["file"]).exists()
-            or not (THUMB_DIR / entry["file"]).exists()
+            or not outputs_exist(entry["file"])
         )
         if not stale:
             continue
@@ -326,6 +337,11 @@ def gallery_html(entries: list[dict]) -> str:
             continue
         with Image.open(thumb) as t:
             tw, th = t.size
+        srcset = f"images/thumbs/{{f}} {tw}w"
+        medium = MEDIUM_DIR / e["file"]
+        if medium.exists():
+            with Image.open(medium) as m:
+                srcset += f", images/medium/{{f}} {m.size[0]}w"
         title = e.get("title") or ""
         alt = e.get("alt") or title or "Untitled photograph"
         n = len(lines)
@@ -341,7 +357,7 @@ def gallery_html(entries: list[dict]) -> str:
             f'data-pswp-height="{e["height"]}" data-title="{a(title)}" '
             f'data-date="{a(e.get("date") or "")}" style="--ar:{ar:.4f}">\n'
             f'        <img src="images/thumbs/{f}" '
-            f'srcset="images/thumbs/{f} {tw}w, images/full/{f} {e["width"]}w" sizes="{sizes}" '
+            f'srcset="{srcset.format(f=f)}" sizes="{sizes}" '
             f'width="{tw}" height="{th}" {loading} decoding="async" alt="{a(alt)}">\n'
             f"      </a>"
         )
