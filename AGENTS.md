@@ -127,6 +127,9 @@ An Experiments page with no entries shows "Nothing here yet."
 - Gallery image URLs carry a content hash (`images/full/x.jpg?v=<8 hex>`), so an edited photo gets
   a new URL and browsers/CDN can't serve a stale copy; unchanged photos keep their URL (exports
   are byte-identical). Keep the `?v=` scheme if you change how URLs are generated.
+- The script also adds `?v=<hash>` to every local `css/…` and `js/…` reference in the four pages
+  (`version_assets()`). **After editing any CSS/JS file, run `python tools/process_photos.py`**
+  before committing, so the HTML points at the new version.
 
 ## Front-end notes
 

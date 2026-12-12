@@ -413,8 +413,21 @@ def rewrite(path: Path, transform) -> None:
         write_atomic(path, updated)
 
 
+def version_assets(page: str) -> str:
+    """Add a content hash to local CSS/JS references (href="css/style.css?v=…"), so returning
+    visitors never combine new HTML with a stale cached stylesheet or script."""
+    def repl(m):
+        path = ROOT / m[3]
+        if not path.exists():
+            return m[0]
+        digest = hashlib.sha1(path.read_bytes()).hexdigest()[:8]
+        return f'{m[1]}="{m[2]}{m[3]}?v={digest}"'
+    return re.sub(r'(href|src)="(/?)((?:css|js)/[^"?#]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"', repl, page)
+
+
 def update_index(entries: list[dict]) -> None:
-    """Rewrite the gallery on index.html and experiments.html, and the og:image previews."""
+    """Rewrite the gallery on index.html and experiments.html, the og:image previews, and the
+    versioned CSS/JS links on every page."""
     main_entries = [e for e in entries if e.get("section") != EXPERIMENTS]
     exp_entries = [e for e in entries if e.get("section") == EXPERIMENTS]
     main_shown = [e for e in main_entries if (FULL_DIR / e["file"]).exists()]
@@ -437,6 +450,9 @@ def update_index(entries: list[dict]) -> None:
         print(f"  warning  {EXPERIMENTS_FILE.name} is missing; experiments entries are not shown")
     if ABOUT_FILE.exists() and main_shown:
         rewrite(ABOUT_FILE, lambda page, nl: set_og(page, og_for(main_shown[0])))
+    for page_file in (INDEX_FILE, EXPERIMENTS_FILE, ABOUT_FILE, ROOT / "404.html"):
+        if page_file.exists():
+            rewrite(page_file, lambda page, nl: version_assets(page))
 
 
 def set_og(page: str, og: dict[str, str]) -> str:
