@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jm-kairos.github.io/sitemap.xml

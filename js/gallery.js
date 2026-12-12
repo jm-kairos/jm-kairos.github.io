@@ -1,5 +1,11 @@
 import PhotoSwipeLightbox from "./vendor/photoswipe/photoswipe-lightbox.esm.min.js";
 
+// The lightbox styles are only needed once a photo is opened, so load them without blocking render.
+const css = document.createElement("link");
+css.rel = "stylesheet";
+css.href = new URL("./vendor/photoswipe/photoswipe.css", import.meta.url).href;
+document.head.appendChild(css);
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -41,6 +47,12 @@ lightbox.on("uiRegister", () => {
       });
     },
   });
+});
+
+lightbox.on("afterInit", () => {
+  const dialog = lightbox.pswp.element;
+  dialog.setAttribute("aria-label", "Photo viewer");
+  dialog.setAttribute("aria-modal", "true");
 });
 
 lightbox.init();

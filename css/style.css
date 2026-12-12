@@ -98,6 +98,18 @@ a {
   left: -9999px;
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .skip-link:focus {
   left: var(--page-pad);
   top: 8px;
@@ -155,7 +167,8 @@ a {
 }
 
 .theme-toggle[hidden] {
-  display: none;
+  /* Reserve the space until theme.js reveals the button, so the header never shifts. */
+  visibility: hidden;
 }
 
 .theme-toggle svg {

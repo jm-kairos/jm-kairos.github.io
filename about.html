@@ -8,7 +8,15 @@
   <meta name="theme-color" content="#fafaf8" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0e0e0e" media="(prefers-color-scheme: dark)">
   <link rel="canonical" href="https://jm-kairos.github.io/about.html">
+  <meta property="og:type" content="profile">
+  <meta property="og:title" content="About — João Filipe Mota">
+  <meta property="og:description" content="About João Filipe Mota, street photographer.">
+  <meta property="og:url" content="https://jm-kairos.github.io/about.html">
+  <meta property="og:image" content="https://jm-kairos.github.io/images/full/dscf0024.jpg">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preload" href="fonts/latin-modern-regular.woff2" as="font" type="font/woff2" crossorigin>
   <script>
     (function () {
@@ -18,6 +26,9 @@
         t = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
       }
       document.documentElement.setAttribute("data-theme", t);
+      document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
+        m.setAttribute("content", t === "dark" ? "#0e0e0e" : "#fafaf8");
+      });
     })();
   </script>
   <link rel="stylesheet" href="css/style.css">
@@ -46,7 +57,7 @@
       photographs with my xm5. This is a small, growing selection of what I see around the city.
     </p>
 
-    <div class="lang-divider" role="separator">
+    <div class="lang-divider">
       <span class="lang-divider__mark" aria-hidden="true"></span>
       <span class="lang-divider__label" lang="pt-PT">Em português</span>
       <span class="lang-divider__mark" aria-hidden="true"></span>
