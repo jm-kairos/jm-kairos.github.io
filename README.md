@@ -43,6 +43,12 @@ holds new shots) are kept and listed in the output. Renaming an original (case o
 its title, alt text and position. Originals are re-exported when their size or modification time
 changes, and a file that can't be read is skipped without affecting the others.
 
+## Portrait on the About page
+
+The About page has a placeholder frame for a portrait (search for `TODO:` in `about.html`). To add
+it, save a 4:5 photo of about 800×1000px as `images/portrait.jpg` (strip its GPS/EXIF data first),
+then replace the placeholder `<div>` with the `<img>` shown in the comment.
+
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
 Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font
 License in `fonts/`, plus a Greek-only subset of CMU Serif (Computer Modern Unicode) under the SIL Open

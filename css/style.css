@@ -419,6 +419,67 @@ main {
   font-size: 0.9rem;
 }
 
+/* About: text on the left, portrait on the right; portrait above the text on narrow screens. */
+.about {
+  display: grid;
+  grid-template-columns: minmax(0, 680px) minmax(200px, 300px);
+  grid-template-areas: "text portrait";
+  column-gap: clamp(40px, 6vw, 96px);
+  align-items: start;
+}
+
+.about > .prose {
+  grid-area: text;
+}
+
+.portrait {
+  grid-area: portrait;
+  position: sticky;
+  top: 32px;
+  margin: 14px 0 0;
+}
+
+.portrait img,
+.portrait__placeholder {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+}
+
+/* Empty frame with crossed hairlines, like a LaTeX draft-mode figure. */
+.portrait__placeholder {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  background:
+    linear-gradient(to top right, transparent calc(50% - 0.5px), var(--line) 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(to bottom right, transparent calc(50% - 0.5px), var(--line) 50%, transparent calc(50% + 0.5px));
+  color: var(--muted);
+  font-style: italic;
+  font-size: 0.95rem;
+}
+
+.portrait__placeholder span {
+  padding: 2px 10px;
+  background: var(--bg);
+}
+
+@media (max-width: 860px) {
+  .about {
+    grid-template-columns: minmax(0, 680px);
+    grid-template-areas:
+      "portrait"
+      "text";
+  }
+
+  .portrait {
+    position: static;
+    width: min(100%, 180px);
+    margin: 8px 0 8px;
+  }
+}
+
 /* Footer */
 
 .site-footer {
