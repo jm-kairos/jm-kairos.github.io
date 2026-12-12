@@ -43,10 +43,6 @@ holds new shots) are kept and listed in the output. Renaming an original (case o
 its title, alt text and position. Originals are re-exported when their size or modification time
 changes, and a file that can't be read is skipped without affecting the others.
 
-## Placeholders to replace
-
-Search the project for `TODO:` — the site description.
-
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
 Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font
 License in `fonts/`. Lightbox: PhotoSwipe (MIT, `js/vendor/photoswipe/LICENSE`).
