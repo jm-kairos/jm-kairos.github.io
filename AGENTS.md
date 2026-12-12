@@ -148,6 +148,10 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 - Home tagline is the Cartier-Bresson quote; meta description is "Street photography by João Filipe Mota."
 - Bios are short and mention the master's in Mathematics and the camera ("xm5").
 - Email is shown (obfuscated) plus Instagram `@joaofsmota`.
+- Heavily edited versions are shown as **separate, labelled entries** next to the original, never
+  as replacements: "Untitled 06 (dreamcore edit)" (`dscf0082-dreamcore.jpg`, made from the RAW
+  `DSCF0081.RAF`) follows "Untitled 06". Its title must keep the "(… edit)" label and stay paired
+  with its original's number if titles are renumbered.
 
 ## Verifying a change
 
