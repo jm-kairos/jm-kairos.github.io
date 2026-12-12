@@ -113,8 +113,11 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 | `source_stamp` | script | `[size, mtime_ns]` of the original, for change detection |
 | `demo` | script | Present and `true` only on placeholder entries |
 
-The first entry is the LCP image (`fetchpriority="high"`) and the Open Graph preview image; the
-first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
+- The first entry is the LCP image (`fetchpriority="high"`) and the Open Graph preview image; the
+  first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
+- Gallery image URLs carry a content hash (`images/full/x.jpg?v=<8 hex>`), so an edited photo gets
+  a new URL and browsers/CDN can't serve a stale copy; unchanged photos keep their URL (exports
+  are byte-identical). Keep the `?v=` scheme if you change how URLs are generated.
 
 ## Front-end notes
 

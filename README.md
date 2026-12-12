@@ -98,7 +98,9 @@ the metadata command in [AGENTS.md](AGENTS.md#verifying-a-change) before pushing
 
 Every push to `main` is live in about a minute. GitHub Pages lets browsers cache pages for up to
 10 minutes, so if you still see the old version, hard-refresh (Ctrl+F5 / Ctrl+Shift+R) or use a
-private window. If you also edit files on github.com, run `git pull --rebase` before pushing.
+private window. Gallery images get a new URL whenever they change (`?v=…`), so an edited photo
+never shows the old version once the page itself has refreshed. If you also edit files on
+github.com, run `git pull --rebase` before pushing.
 
 **Privacy:** keep "Keep my email addresses private" enabled in GitHub → Settings → Emails, so
 commits made on github.com don't publish your email. Commits from this computer already use the

@@ -27,6 +27,7 @@ and reorder entries to reorder the gallery. Then run the script again.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import html
 import io
 import json
@@ -328,20 +329,29 @@ def demo_entries(entries: list[dict]) -> list[dict]:
     return demos + entries
 
 
+def versioned(folder: str, path: Path) -> str:
+    """URL with a short content hash, so an edited photo gets a new URL and no browser or CDN
+    can keep serving a stale copy (GitHub Pages caches files for 10 minutes)."""
+    digest = hashlib.sha1(path.read_bytes()).hexdigest()[:8]
+    return f"images/{folder}/{html.escape(path.name)}?v={digest}"
+
+
 def gallery_html(entries: list[dict]) -> str:
     lines = []
     for e in entries:
         thumb = THUMB_DIR / e["file"]
-        if not thumb.exists() or not (FULL_DIR / e["file"]).exists():
+        full = FULL_DIR / e["file"]
+        if not thumb.exists() or not full.exists():
             print(f"  warning  missing image files for {e['file']}, left out of the gallery")
             continue
         with Image.open(thumb) as t:
             tw, th = t.size
-        srcset = f"images/thumbs/{{f}} {tw}w"
+        thumb_url = versioned("thumbs", thumb)
+        srcset = f"{thumb_url} {tw}w"
         medium = MEDIUM_DIR / e["file"]
         if medium.exists():
             with Image.open(medium) as m:
-                srcset += f", images/medium/{{f}} {m.size[0]}w"
+                srcset += f", {versioned('medium', medium)} {m.size[0]}w"
         title = e.get("title") or ""
         alt = e.get("alt") or title or "Untitled photograph"
         n = len(lines)
@@ -351,13 +361,12 @@ def gallery_html(entries: list[dict]) -> str:
         # Tile width is ar x row height, where the row height is clamp(130px, 22vw, 320px) in style.css.
         sizes = f"(min-width: 1455px) {ar * 320:.0f}px, (min-width: 591px) {ar * 22:.1f}vw, {ar * 130:.0f}px"
         a = html.escape
-        f = a(e["file"])
         lines.append(
-            f'      <a href="images/full/{f}" data-pswp-width="{e["width"]}" '
+            f'      <a href="{versioned("full", full)}" data-pswp-width="{e["width"]}" '
             f'data-pswp-height="{e["height"]}" data-title="{a(title)}" '
             f'data-date="{a(e.get("date") or "")}" style="--ar:{ar:.4f}">\n'
-            f'        <img src="images/thumbs/{f}" '
-            f'srcset="{srcset.format(f=f)}" sizes="{sizes}" '
+            f'        <img src="{thumb_url}" '
+            f'srcset="{srcset}" sizes="{sizes}" '
             f'width="{tw}" height="{th}" {loading} decoding="async" alt="{a(alt)}">\n'
             f"      </a>"
         )
