@@ -323,11 +323,6 @@ main {
   white-space: nowrap;
 }
 
-.h-sep {
-  color: var(--muted);
-  font-weight: 400;
-}
-
 .prose a {
   text-underline-offset: 3px;
 }
