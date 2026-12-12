@@ -170,6 +170,9 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
   `origin/main` before pushing, and check the push actually succeeded.
 - After pushing, wait for the Pages build:
   `gh api repos/jm-kairos/jm-kairos.github.io/pages/builds/latest` (status `built`, `commit` = HEAD).
+- If the "pages build and deployment" run fails with "Deployment failed, try again later" or sits
+  in `queued`, it is a transient GitHub error: request a fresh build with
+  `gh api -X POST repos/jm-kairos/jm-kairos.github.io/pages/builds` and check `gh run list`.
 - Pages sends `Cache-Control: max-age=600`; browsers may show the old version for up to 10 min
   (hard refresh). Response headers (cache, CSP, etc.) cannot be configured on GitHub Pages.
 
