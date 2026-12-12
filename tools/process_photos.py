@@ -43,7 +43,6 @@ THUMB_DIR = ROOT / "images" / "thumbs"
 DATA_FILE = ROOT / "data" / "photos.json"
 INDEX_FILE = ROOT / "index.html"
 
-# TODO: change to the custom domain once it is live.
 SITE_URL = "https://jm-kairos.github.io"
 
 FULL_SIZE = 2048

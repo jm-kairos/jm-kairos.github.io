@@ -41,18 +41,6 @@ If `_originals/` is empty (e.g. on another computer), the script only rebuilds t
 
 Search the project for `TODO:` — tagline, description, About bio, email and Instagram.
 
-## Custom domain (later)
-
-Only do this once you own the domain; a `CNAME` file for a domain you don't control breaks the site.
-
-1. Verify the domain under GitHub → Settings → Pages → Verified domains.
-2. At the registrar, add apex `A` records `185.199.108.153`, `185.199.109.153`, `185.199.110.153`,
-   `185.199.111.153`, `AAAA` records `2606:50c0:8000::153`, `2606:50c0:8001::153`,
-   `2606:50c0:8002::153`, `2606:50c0:8003::153`, and a `www` `CNAME` to `jm-kairos.github.io`.
-3. Set the domain in the repo's Settings → Pages (this creates the `CNAME` file), then tick
-   **Enforce HTTPS**.
-4. Update `SITE_URL` in `tools/process_photos.py` and the canonical/`og:` URLs in the HTML pages.
-
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
 Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font
 License in `fonts/`. Lightbox: PhotoSwipe (MIT, `js/vendor/photoswipe/LICENSE`).
