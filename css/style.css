@@ -23,6 +23,17 @@
   font-display: swap;
 }
 
+/* Latin Modern has no Greek; this CMU Serif (Computer Modern Unicode) subset fills in, and is
+   only downloaded on pages that contain Greek letters. SIL OFL 1.1: see fonts/CMU-OFL.txt. */
+@font-face {
+  font-family: "Latin Modern";
+  src: url("../fonts/cmu-serif-greek.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0370-03FF;
+}
+
 :root {
   --bg: #fafaf8;
   --fg: #1a1a1a;
@@ -306,6 +317,41 @@ main {
 
 #pt {
   scroll-margin-top: 24px;
+}
+
+/* Dictionary-style entry with a hairline rule on the left. */
+.definition {
+  margin: 40px 0 0;
+  padding: 2px 0 2px 18px;
+  border-left: 1px solid var(--line);
+}
+
+.definition dt {
+  margin-bottom: 6px;
+}
+
+.definition dfn {
+  font-style: normal;
+  font-weight: 700;
+}
+
+.definition__greek {
+  margin-left: 4px;
+}
+
+.definition__pos {
+  margin-left: 6px;
+  color: var(--muted);
+  font-style: italic;
+}
+
+.definition dd {
+  margin: 0 0 6px;
+}
+
+.definition dd:last-child {
+  margin-bottom: 0;
+  color: var(--muted);
 }
 
 /* Bilingual divider: fading hairlines, outlined diamonds and an italic label. */

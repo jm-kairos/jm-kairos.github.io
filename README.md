@@ -45,4 +45,5 @@ changes, and a file that can't be read is skipped without affecting the others.
 
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
 Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font
-License in `fonts/`. Lightbox: PhotoSwipe (MIT, `js/vendor/photoswipe/LICENSE`).
+License in `fonts/`, plus a Greek-only subset of CMU Serif (Computer Modern Unicode) under the SIL Open
+Font License (`fonts/CMU-OFL.txt`). Lightbox: PhotoSwipe (MIT, `js/vendor/photoswipe/LICENSE`).
