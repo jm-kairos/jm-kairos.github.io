@@ -260,11 +260,6 @@ main {
   }
 }
 
-.prose .h1-like {
-  margin: 8px 0 20px;
-  font-size: 2.1rem;
-}
-
 .lang-jump {
   margin: -12px 0 20px;
   font-style: italic;
@@ -290,7 +285,7 @@ main {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 56px 0 44px;
+  margin: 56px 0 32px;
   color: var(--muted);
 }
 
