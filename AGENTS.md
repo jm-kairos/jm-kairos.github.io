@@ -26,7 +26,7 @@ lightbox, the theme toggle and the email link.
 | `404.html` | Custom 404, served by Pages for any missing URL → **uses absolute paths** (`/css/...`) |
 | `css/style.css` | All styles: theme variables, justified gallery, About layout, LaTeX-style typography |
 | `js/theme.js` | Light/dark toggle, `localStorage` persistence, `theme-color` sync, bfcache/cross-tab sync |
-| `js/gallery.js` | ES module: PhotoSwipe lightbox init, "Title · 11 Dec 2026" caption, lazy-loads PhotoSwipe CSS |
+| `js/gallery.js` | ES module: PhotoSwipe lightbox init, "Title · 11 Dec 2026" caption; injects the PhotoSwipe CSS `<link>` when the module runs (so it doesn't block first render) |
 | `js/contact.js` | Assembles the obfuscated email link on the About page |
 | `js/vendor/photoswipe/` | Vendored PhotoSwipe **5.4.4** (MIT). Do not edit; replace wholesale to upgrade |
 | `fonts/` | Self-hosted woff2: Latin Modern regular/italic/bold + Greek-only CMU Serif subset, with licenses |
@@ -44,14 +44,21 @@ lightbox, the theme toggle and the email link.
 1. **Never hand-edit generated parts.** The gallery block in `index.html`, the `og:image`,
    `og:image:width`, `og:image:height` meta tags in `index.html`, and `og:image` in `about.html` are
    rewritten by the script. Change `data/photos.json` or the script instead, then run it.
+   The OG rewrite is a regex that needs the exact form `<meta property="og:..." content="...">`
+   (attribute order and double quotes); reformatting those tags silently stops the updates. With an
+   empty gallery the OG tags are left as they were.
 2. **Published images must carry no metadata** (no EXIF, GPS, XMP, IPTC, camera serial). Only an
-   sRGB ICC profile is embedded. Any new image path (e.g. the portrait) must be stripped too.
+   sRGB ICC profile is embedded. Any new image path (e.g. the portrait) must be stripped too and
+   checked with the command in "Verifying a change".
 3. **`_originals/` is never committed** and the script must never delete published photos unless
-   `--prune` is passed. Missing originals are normal (e.g. working from another computer).
+   `--prune` is passed (demo placeholders are the only exception). Missing originals are normal
+   (e.g. working from another computer).
 4. **The email address must never appear in plain text** in HTML or in commits. It is stored
    reversed in `data-u`/`data-d` on `.js-email` in `about.html` and assembled by `js/contact.js`
-   (with a `[at]`/`[dot]` `<noscript>` fallback). The owner's `git config user.email` in this repo
-   is the GitHub noreply address `226866738+jm-kairos@users.noreply.github.com`; keep it that way.
+   (with a `[at]`/`[dot]` `<noscript>` fallback). This only deters simple scrapers; it is not real
+   protection. **Commit identity:** `git config user.email` is local, not part of the repo, so on
+   every fresh clone set it to the committer's GitHub noreply address before committing (the owner
+   uses `226866738+jm-kairos@users.noreply.github.com`).
 5. **No third-party requests.** Fonts, scripts and styles are self-hosted on purpose (privacy,
    GDPR, speed). Do not add CDNs, Google Fonts, analytics or trackers.
 6. **Theme bootstrap is duplicated** as an inline `<script>` in the `<head>` of `index.html`,
@@ -78,11 +85,19 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 - The sRGB profile's creation date is pinned so **re-exports are byte-identical** (no git noise).
 - Re-export happens when `source_stamp` (`[size, mtime_ns]` of the original) changes, outputs are
   missing, or `--force`.
-- Matching originals ↔ entries is **case-insensitive** on `source`; a renamed original whose slug
-  equals an orphaned entry's `file` adopts that entry (keeps title/alt/order).
-- Demo entries (`"demo": true`, from `--demo`) are removed automatically once real originals exist.
-- Errors on one file are caught and reported; the run continues. Deletions happen only after
-  `photos.json` and `index.html` are written; both are written atomically (temp file + replace).
+- Matching originals ↔ entries is **case-insensitive** on `source`. A renamed original keeps its
+  entry (title/alt/order) only if its slugified name equals the orphaned entry's `file`
+  (e.g. `DSCF0020.JPG` → `dscf0020.jpeg`); any other rename becomes a new entry at the end, and the
+  old one is kept (or removed with `--prune`).
+- Demo entries (`"demo": true`, from `--demo`) are removed automatically once real originals exist;
+  `--demo` itself deletes the previous demo images straight away.
+- Errors on one file are caught, printed as `skipped`, and the run continues; entries whose image
+  files are missing are left out of the gallery with a `warning`. The run still ends with
+  "Gallery updated", so **read the output** for `skipped`/`warning` lines and check the photo count.
+- For real photos, deletions (`--prune`, demo clean-up) happen only after `photos.json` and
+  `index.html` are written; both are written atomically (temp file + replace).
+- With `_originals/` empty, nothing is exported or deleted, even with `--prune`. To remove the last
+  photo, delete its entry from `photos.json` and its three image files by hand, then run the script.
 - `index.html` line endings (CRLF/LF) are preserved; `.gitattributes` normalises to LF in git.
 
 ### `data/photos.json` schema (array, order = gallery order)
@@ -92,7 +107,7 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 | `file` | script | Output filename (slug of the original, `.jpg`), shared by full/medium/thumbs |
 | `source` | script | Original filename in `_originals/` (`null` for demo entries) |
 | `title` | **owner** | Lightbox caption title (currently placeholders "Untitled 01–03") |
-| `date` | script, owner may edit | `YYYY-MM-DD`, from EXIF `DateTimeOriginal`; only filled if empty |
+| `date` | script, owner may edit | `YYYY-MM-DD` from EXIF `DateTimeOriginal` (fallback `DateTime`). Filled only when empty **and** the photo is being exported; to re-read it for an unchanged original, clear it and run with `--force` |
 | `alt` | **owner** | Alt text for screen readers; falls back to title, then "Untitled photograph" |
 | `width`, `height` | script | Dimensions of the `full` image |
 | `source_stamp` | script | `[size, mtime_ns]` of the original, for change detection |
@@ -104,8 +119,9 @@ first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
 ## Front-end notes
 
 - **Typography:** Latin Modern (web Computer Modern) — the owner chose a LaTeX look. Regular is
-  preloaded; italic/bold load on demand. Latin Modern has **no Greek and no true small caps**;
-  Greek falls back to `fonts/cmu-serif-greek.woff2` via `unicode-range` under the same family name.
+  preloaded; italic/bold load on demand. Latin Modern has **no lowercase Greek** (only the Greek
+  capitals) **and no true small caps**; Greek falls back to `fonts/cmu-serif-greek.woff2` via
+  `unicode-range: U+0370-03FF` under the same family name.
   Do **not** subset/modify the Latin Modern files (GUST Font License asks modified fonts to be
   renamed). Before using new symbols, check glyph coverage with fontTools.
 - **Gallery layout:** flex rows; each `<a>` has `style="--ar:<w/h>"`, `flex-grow: var(--ar)`,
@@ -118,8 +134,8 @@ first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
   `visibility: hidden` (not `display: none`) to reserve space and avoid layout shift.
 - **About page:** grid of `.prose` (text) + `.portrait` (right column, sticky; moves above the text
   below 860px). The portrait is a placeholder until the owner supplies a photo — see the `TODO:` in
-  `about.html`. Justified text only above 560px. The divider "Em português" and the jump link
-  "Ler em português ↓" lead to `#pt`.
+  `about.html`. Justified text only above 560px. The "Ler em português ↓" link jumps to `#pt`; the
+  "◇ Em português ◇" divider is decorative text, not a link.
 - Home has a visually hidden `<h1>` (weight 400 so it doesn't trigger the bold font download).
 
 ## Owner decisions (don't undo without asking)
@@ -132,8 +148,8 @@ first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
 
 ## Verifying a change
 
-1. `python tools/process_photos.py` — must finish without errors; `git status` should show only
-   intended changes (re-exports are deterministic).
+1. `python tools/process_photos.py` — check the output for `skipped`/`warning` lines and the photo
+   count; `git status` should show only intended changes (re-exports are deterministic).
 2. Preview: `python -m http.server 8765` from the repo root, open `http://127.0.0.1:8765/`
    (ES modules don't work over `file://`). Check both themes, a phone width (~390px), the lightbox
    (caption, arrows, Esc) and the About page.
@@ -141,8 +157,8 @@ first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
    `curl -s -H "Content-Type: text/html; charset=utf-8" --data-binary @index.html "https://validator.w3.org/nu/?out=json"`
    (repeat for `about.html`, `404.html`).
 4. Privacy checks: no plain email in the pages — `git grep -n "gmail.com" -- "*.html"` must print
-   nothing — and images have no metadata:
-   `python -c "from PIL import Image;import glob;print([p for p in glob.glob('images/*/*.jpg') if Image.open(p).getexif() or b'Exif' in open(p,'rb').read()])"` → `[]`.
+   nothing — and no published image (including `images/portrait.jpg`) has EXIF, XMP or IPTC data:
+   `python -c "from PIL import Image;import glob;print([p for p in glob.glob('images/**/*.jpg', recursive=True) if Image.open(p).getexif() or any(s in open(p,'rb').read() for s in (b'Exif', b'http://ns.adobe.com/xap', b'Photoshop 3.0'))])"` → `[]`.
 5. Optional: Lighthouse (`npx lighthouse <url>`); last audit scored 99–100 everywhere, CLS 0.
 
 ## Deploying
