@@ -24,8 +24,9 @@ function captionFor(el) {
   return [el.dataset.title, formatDate(el.dataset.date)].filter(Boolean).join(" · ");
 }
 
+// Each grid (#gallery, #experiments) is its own lightbox gallery, so swiping never mixes them.
 const lightbox = new PhotoSwipeLightbox({
-  gallery: "#gallery",
+  gallery: "#gallery, #experiments",
   children: "a",
   pswpModule: () => import("./vendor/photoswipe/photoswipe.esm.min.js"),
   bgOpacity: 0.96,

@@ -21,7 +21,7 @@ lightbox, the theme toggle and the email link.
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Home / gallery. Gallery block between `<!-- GALLERY:START` and `<!-- GALLERY:END -->` is **generated** |
+| `index.html` | Home / gallery. Blocks between `<!-- GALLERY:START` / `<!-- GALLERY:END -->` and `<!-- EXPERIMENTS:START` / `<!-- EXPERIMENTS:END -->` are **generated** |
 | `about.html` | Bio (English, then Portuguese below an ornamental divider), *kairos* definition, contact, portrait placeholder |
 | `404.html` | Custom 404, served by Pages for any missing URL → **uses absolute paths** (`/css/...`) |
 | `css/style.css` | All styles: theme variables, justified gallery, About layout, LaTeX-style typography |
@@ -41,7 +41,7 @@ lightbox, the theme toggle and the email link.
 
 ## Invariants — do not break these
 
-1. **Never hand-edit generated parts.** The gallery block in `index.html`, the `og:image`,
+1. **Never hand-edit generated parts.** The gallery and Experiments blocks in `index.html`, the `og:image`,
    `og:image:width`, `og:image:height` meta tags in `index.html`, and `og:image` in `about.html` are
    rewritten by the script. Change `data/photos.json` or the script instead, then run it.
    The OG rewrite is a regex that needs the exact form `<meta property="og:..." content="...">`
@@ -112,9 +112,12 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 | `width`, `height` | script | Dimensions of the `full` image |
 | `source_stamp` | script | `[size, mtime_ns]` of the original, for change detection |
 | `demo` | script | Present and `true` only on placeholder entries |
+| `section` | **owner** | `"experiments"` puts the entry in the Experiments section (own heading, grid and lightbox) below the gallery; absent = main gallery |
 
-- The first entry is the LCP image (`fetchpriority="high"`) and the Open Graph preview image; the
-  first `EAGER_COUNT` (4) thumbnails load eagerly, the rest lazily.
+The first main-gallery entry is the LCP image (`fetchpriority="high"`) and the Open Graph preview
+image; the first `EAGER_COUNT` (4) main thumbnails load eagerly, the rest (and all Experiments) lazily.
+The Experiments `<section>` is generated only when an entry has `"section": "experiments"`.
+
 - Gallery image URLs carry a content hash (`images/full/x.jpg?v=<8 hex>`), so an edited photo gets
   a new URL and browsers/CDN can't serve a stale copy; unchanged photos keep their URL (exports
   are byte-identical). Keep the `?v=` scheme if you change how URLs are generated.
@@ -130,7 +133,8 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 - **Gallery layout:** flex rows; each `<a>` has `style="--ar:<w/h>"`, `flex-grow: var(--ar)`,
   `flex-basis: calc(var(--ar) * var(--row-h))`, plus a `::after` filler so the last row isn't
   stretched. No cropping.
-- **Lightbox:** PhotoSwipe v5 via `PhotoSwipeLightbox` (`gallery: "#gallery"`, `children: "a"`);
+- **Lightbox:** PhotoSwipe v5 via `PhotoSwipeLightbox` (`gallery: "#gallery, #experiments"` — each
+  grid is a separate lightbox gallery, so swiping never mixes them; `children: "a"`);
   links carry `data-pswp-width/height`, `data-title`, `data-date`. Caption element registered on
   `uiRegister`; dialog gets `aria-label="Photo viewer"` and `aria-modal` on `afterInit`.
 - **Theme toggle** is rendered `hidden` and revealed by `theme.js`; `.theme-toggle[hidden]` uses
@@ -148,10 +152,11 @@ Run from the repo root: `python tools/process_photos.py [--prune] [--force] [--d
 - Home tagline is the Cartier-Bresson quote; meta description is "Street photography by João Filipe Mota."
 - Bios are short and mention the master's in Mathematics and the camera ("xm5").
 - Email is shown (obfuscated) plus Instagram `@joaofsmota`.
-- Heavily edited versions are shown as **separate, labelled entries** next to the original, never
-  as replacements: "Untitled 06 (dreamcore edit)" (`dscf0082-dreamcore.jpg`, made from the RAW
-  `DSCF0081.RAF`) follows "Untitled 06". Its title must keep the "(… edit)" label and stay paired
-  with its original's number if titles are renumbered.
+- Heavily edited versions never replace or sit among the documentary photos: they go in the
+  **Experiments** section below the gallery (`"section": "experiments"`), each titled after its
+  original plus an "(… edit)" label. Currently "Untitled 06 (dreamcore edit)"
+  (`dscf0082-dreamcore.jpg`, made from the RAW `DSCF0081.RAF`); keep its number paired with
+  "Untitled 06" if titles are renumbered.
 
 ## Verifying a change
 

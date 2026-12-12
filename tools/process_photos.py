@@ -63,6 +63,9 @@ INPUT_EXTS = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"}
 
 START_MARK = "<!-- GALLERY:START"
 END_MARK = "<!-- GALLERY:END -->"
+EXP_START_MARK = "<!-- EXPERIMENTS:START"
+EXP_END_MARK = "<!-- EXPERIMENTS:END -->"
+EXPERIMENTS = "experiments"  # value of an entry's "section" key for edited images
 
 EXIF_IFD = 0x8769
 TAG_DATETIME_ORIGINAL = 36867
@@ -336,7 +339,7 @@ def versioned(folder: str, path: Path) -> str:
     return f"images/{folder}/{html.escape(path.name)}?v={digest}"
 
 
-def gallery_html(entries: list[dict]) -> str:
+def gallery_html(entries: list[dict], eager: bool = True, indent: str = "      ") -> str:
     lines = []
     for e in entries:
         thumb = THUMB_DIR / e["file"]
@@ -355,24 +358,54 @@ def gallery_html(entries: list[dict]) -> str:
         title = e.get("title") or ""
         alt = e.get("alt") or title or "Untitled photograph"
         n = len(lines)
-        loading = 'loading="eager" fetchpriority="high"' if n == 0 else (
-            'loading="eager"' if n < EAGER_COUNT else 'loading="lazy"')
+        if not eager:
+            loading = 'loading="lazy"'
+        else:
+            loading = 'loading="eager" fetchpriority="high"' if n == 0 else (
+                'loading="eager"' if n < EAGER_COUNT else 'loading="lazy"')
         ar = e["width"] / e["height"]
         # Tile width is ar x row height, where the row height is clamp(130px, 22vw, 320px) in style.css.
         sizes = f"(min-width: 1455px) {ar * 320:.0f}px, (min-width: 591px) {ar * 22:.1f}vw, {ar * 130:.0f}px"
         a = html.escape
+        i = indent
         lines.append(
-            f'      <a href="{versioned("full", full)}" data-pswp-width="{e["width"]}" '
+            f'{i}<a href="{versioned("full", full)}" data-pswp-width="{e["width"]}" '
             f'data-pswp-height="{e["height"]}" data-title="{a(title)}" '
             f'data-date="{a(e.get("date") or "")}" style="--ar:{ar:.4f}">\n'
-            f'        <img src="{thumb_url}" '
+            f'{i}  <img src="{thumb_url}" '
             f'srcset="{srcset}" sizes="{sizes}" '
             f'width="{tw}" height="{th}" {loading} decoding="async" alt="{a(alt)}">\n'
-            f"      </a>"
+            f"{i}</a>"
         )
-    if not lines:
-        lines.append('      <p class="gallery-empty">Photos coming soon.</p>')
+    if not lines and eager:
+        lines.append(f'{indent}<p class="gallery-empty">Photos coming soon.</p>')
     return "\n".join(lines)
+
+
+def experiments_html(entries: list[dict]) -> str:
+    """The whole Experiments section, or nothing when there are no edited images."""
+    tiles = gallery_html(entries, eager=False, indent="        ")
+    if not tiles:
+        return ""
+    return "\n".join([
+        '    <section class="experiments" aria-labelledby="experiments-title">',
+        '      <h2 id="experiments-title">Experiments</h2>',
+        '      <p class="section-note">Digitally edited versions of photographs from the gallery.</p>',
+        '      <div class="gallery" id="experiments">',
+        tiles,
+        "      </div>",
+        "    </section>",
+    ])
+
+
+def replace_block(page: str, start_mark: str, end_mark: str, block: str, nl: str) -> str:
+    start = page.find(start_mark)
+    end = page.find(end_mark)
+    if start < 0 or end < start:
+        sys.exit(f"Markers {start_mark!r} not found in {INDEX_FILE.name}")
+    start = page.index("-->", start) + 3
+    body = nl + block.replace("\n", nl) + nl if block else nl
+    return page[:start] + body + page[end:]
 
 
 def update_index(entries: list[dict]) -> None:
@@ -380,16 +413,12 @@ def update_index(entries: list[dict]) -> None:
         page = f.read()
     nl = "\r\n" if "\r\n" in page else "\n"
 
-    start = page.find(START_MARK)
-    end = page.find(END_MARK)
-    if start < 0 or end < start:
-        sys.exit(f"Gallery markers not found in {INDEX_FILE.name}")
-    start = page.index("-->", start) + 3
+    main_entries = [e for e in entries if e.get("section") != EXPERIMENTS]
+    exp_entries = [e for e in entries if e.get("section") == EXPERIMENTS]
+    page = replace_block(page, START_MARK, END_MARK, gallery_html(main_entries), nl)
+    page = replace_block(page, EXP_START_MARK, EXP_END_MARK, experiments_html(exp_entries), nl)
 
-    block = gallery_html(entries).replace("\n", nl)
-    page = page[:start] + nl + block + nl + page[end:]
-
-    shown = [e for e in entries if (FULL_DIR / e["file"]).exists()]
+    shown = [e for e in main_entries if (FULL_DIR / e["file"]).exists()]
     if shown:
         first = shown[0]
         og = {

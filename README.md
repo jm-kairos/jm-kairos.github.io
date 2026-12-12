@@ -44,6 +44,10 @@ whatever is on the `main` branch.
 3. Edit `data/photos.json`: set `title`, `date` (`YYYY-MM-DD`) and `alt` (a short description for
    screen readers), and reorder entries to reorder the gallery. The first photo is also the preview
    image when the site is shared. Run the script again.
+
+   **Edited images** (e.g. the dreamcore version) go in the separate *Experiments* section below
+   the gallery: add `"section": "experiments"` to their entry. The section only appears when at
+   least one entry has it.
 4. Preview locally, then publish:
 
    ```sh

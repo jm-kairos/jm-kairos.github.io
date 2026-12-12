@@ -264,6 +264,25 @@ main {
   color: var(--muted);
 }
 
+/* Experiments: edited images, kept apart from the documentary gallery. */
+.experiments {
+  margin-top: 72px;
+  padding-top: 28px;
+  border-top: 1px solid var(--line);
+}
+
+.experiments h2 {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.section-note {
+  margin: 4px 0 20px;
+  color: var(--muted);
+  font-style: italic;
+}
+
 @media (max-width: 560px) {
   :root {
     --gap: 6px;
