@@ -45,7 +45,7 @@ changes, and a file that can't be read is skipped without affecting the others.
 
 ## Placeholders to replace
 
-Search the project for `TODO:` — the tagline and the site description.
+Search the project for `TODO:` — the site description.
 
 © João Filipe Mota. All photographs are copyrighted; the site code may be reused freely.
 Fonts: Latin Modern (the web version of LaTeX's Computer Modern) by GUST e-foundry, under the GUST Font

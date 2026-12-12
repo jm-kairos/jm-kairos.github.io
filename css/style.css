@@ -200,8 +200,21 @@ main {
 .tagline {
   margin: 0 0 24px;
   color: var(--muted);
+}
+
+.tagline blockquote,
+.tagline p {
+  margin: 0;
+}
+
+.tagline p {
   font-size: 1.15rem;
   font-style: italic;
+}
+
+.tagline figcaption {
+  margin-top: 2px;
+  font-size: 0.95rem;
 }
 
 /* Justified gallery: each tile grows in proportion to its aspect ratio (--ar),
