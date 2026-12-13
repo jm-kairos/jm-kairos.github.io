@@ -264,6 +264,177 @@ main {
   color: var(--muted);
 }
 
+/* Grid / Slideshow switch. Hidden until gallery.js runs, but keeps its space (no layout shift). */
+.view-toggle {
+  display: flex;
+  justify-content: flex-end;
+  gap: 18px;
+  margin: -12px 0 12px;
+}
+
+.view-toggle[hidden] {
+  visibility: hidden;
+}
+
+.view-toggle button {
+  padding: 2px 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.view-toggle button:hover,
+.view-toggle button[aria-pressed="true"] {
+  color: var(--fg);
+}
+
+.view-toggle button[aria-pressed="true"] {
+  border-bottom-color: currentColor;
+}
+
+/* [hidden] alone loses to the display rules below. */
+.gallery[hidden],
+.slideshow[hidden] {
+  display: none;
+}
+
+/* Slideshow: one photo per screen, swipeable via scroll-snap. */
+.slideshow {
+  --slide-h: clamp(260px, min(calc(100svh - 230px), 150vw), 1600px);
+  position: relative;
+}
+
+.slideshow__track {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.slideshow__track::-webkit-scrollbar {
+  display: none;
+}
+
+.slide {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  justify-content: center;
+  height: var(--slide-h);
+  margin: 0;
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+}
+
+.slide img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.slideshow svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.slideshow svg .solid {
+  fill: currentColor;
+  stroke: none;
+}
+
+.slideshow__nav {
+  position: absolute;
+  top: calc(var(--slide-h) / 2);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(14, 14, 14, 0.45);
+  color: #fff;
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.slideshow__nav:hover {
+  background: rgba(14, 14, 14, 0.7);
+}
+
+.slideshow__prev {
+  left: 8px;
+}
+
+.slideshow__next {
+  right: 8px;
+}
+
+.slideshow__bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: var(--muted);
+}
+
+.slideshow__caption {
+  flex: 1;
+  margin: 0;
+  font-style: italic;
+  text-align: center;
+}
+
+.slideshow__counter {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.slideshow:fullscreen {
+  --slide-h: calc(100vh - 80px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 16px;
+  background: #0e0e0e;
+  color: #ededed;
+}
+
+.slideshow:fullscreen .slideshow__bar,
+.slideshow:fullscreen .icon-btn {
+  color: #cfcfcf;
+  border-color: #333;
+}
+
+.slideshow:fullscreen .slideshow__nav {
+  top: calc(16px + var(--slide-h) / 2);
+}
+
 /* Experiments page: edited images, kept apart from the documentary gallery. */
 .page-title {
   margin: 8px 0 4px;

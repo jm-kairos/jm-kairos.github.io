@@ -142,6 +142,13 @@ An Experiments page with no entries shows "Nothing here yet."
 - **Gallery layout:** flex rows; each `<a>` has `style="--ar:<w/h>"`, `flex-grow: var(--ar)`,
   `flex-basis: calc(var(--ar) * var(--row-h))`, plus a `::after` filler so the last row isn't
   stretched. No cropping.
+- **Slideshow view** (home page only): the "Grid · Slideshow" switch above the gallery is revealed
+  by `gallery.js`, which builds the slideshow from the grid's own `<a>` links on first use (no extra
+  markup or data; the grid stays the source of truth). One slide per screen via CSS scroll-snap
+  (native swipe), arrows/keyboard, autoplay every 5 s (`AUTOPLAY_MS`; off with
+  `prefers-reduced-motion`, paused while the tab is hidden, restarts after manual navigation), full
+  screen, and the chosen view is remembered in `localStorage` (`view`). Slides use the grid's
+  `srcset` plus the 2048 px full image, so large screens get full resolution.
 - **Lightbox:** PhotoSwipe v5 via `PhotoSwipeLightbox` (`gallery: "#gallery, #experiments"`, whichever
   exists on the page; `children: "a"`);
   links carry `data-pswp-width/height`, `data-title`, `data-date`, optional `data-tags`. Caption is

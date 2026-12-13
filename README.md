@@ -12,7 +12,9 @@ whatever is on the `main` branch.
 ## What's on the site
 
 - **Gallery** (`index.html`): photos in justified rows; click one for a full-screen lightbox with
-  its title and date. Light/dark theme toggle.
+  its title and date. A **Grid · Slideshow** switch shows one photo at a time instead — swipe,
+  arrows or keyboard, plays automatically every 5 seconds, with pause and full-screen buttons.
+  Light/dark theme toggle.
 - **Experiments** (`experiments.html`): digitally edited versions of gallery photos, kept apart
   from the documentary work and labelled with tags (e.g. *dreamcore*).
 - **About** (`about.html`): short bio in English and Portuguese, the definition of *kairos*,
